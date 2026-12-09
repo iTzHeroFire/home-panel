@@ -320,7 +320,21 @@ html.vt .music,html.vt .wx,html.vt .ac,html.vt .net{transition:background .3s}
 .idle .ig{font-size:26px;font-weight:500;color:rgba(255,255,255,.5);margin-bottom:10px}
 .idle .ic{font-size:150px;font-weight:100;letter-spacing:-6px;color:rgba(255,255,255,.82);font-variant-numeric:tabular-nums;line-height:1}
 .idle .id{font-size:20px;color:rgba(255,255,255,.4);margin-top:14px}
-.idle .is{font-size:16px;color:rgba(255,255,255,.3);margin-top:28px;display:flex;gap:22px}
+.idle .is{font-size:15px;color:rgba(255,255,255,.32);position:absolute;bottom:calc(36px + env(safe-area-inset-bottom));left:0;right:0;display:flex;justify-content:center;gap:34px}
+.idle .is span{display:flex;align-items:center;gap:8px}
+.idle{background:radial-gradient(900px 600px at 50% 40%,#16120e,#000 70%)}
+.idle>*:not(.drift):not(.is){position:relative}
+.idle .ic .ampm{position:absolute;left:100%;bottom:.16em;margin-left:14px;font-size:.22em;letter-spacing:0;font-weight:300;color:rgba(255,255,255,.4)}
+.idle .ipray{margin-top:30px;display:flex;align-items:center;gap:14px;padding:14px 22px;border-radius:24px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.07);font-size:18px;color:rgba(255,255,255,.45)}
+.idle .ipray b{font-weight:600;color:rgba(255,255,255,.85)}.idle .ipray svg{color:var(--accent)}
+.idle .iprays{display:flex;gap:26px;margin-top:20px;font-size:14px;color:rgba(255,255,255,.3);font-variant-numeric:tabular-nums}
+.idle .iprays .nx{color:rgba(255,255,255,.78)}
+/* slow drift of the light colours — only while asleep (no glass on this screen, so it stays cheap) */
+.idle .drift{position:absolute;inset:-20%;opacity:.45;pointer-events:none}
+.isnight .idle .drift{opacity:.25}
+.idle.show .drift{animation:idrift 24s ease-in-out infinite}
+@keyframes idrift{0%,100%{transform:translate(0,0) rotate(0) scale(1)}50%{transform:translate(4%,-3%) rotate(6deg) scale(1.08)}}
+@media (max-width:600px){.idle .is{flex-wrap:wrap;gap:10px 20px;padding:0 20px}.idle .iprays{gap:14px;font-size:12px}}
 .toast{position:fixed;left:50%;top:calc(12px + env(safe-area-inset-top));transform:translate(-50%,-140%);z-index:60;padding:12px 18px;border-radius:18px;font-size:14px;font-weight:500;
   background:rgba(28,28,32,.97);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.1);box-shadow:0 10px 30px rgba(0,0,0,.5);transition:transform .3s,visibility 0s .3s;max-width:90vw;visibility:hidden}
 .toast.show{transform:translate(-50%,0);visibility:visible;transition:transform .3s}
@@ -561,7 +575,7 @@ body.isnight .night{opacity:1}
 <div class="night"></div>
 <div class="scrim" id="scrim"></div>
 <div class="sheet glass" id="sheet"><button class="close" id="sheetClose" aria-label="Close"></button><div id="sheetBody"></div></div>
-<div class="idle" id="idle"><div class="ig" id="iGreet"></div><div class="ic" id="iClock"></div><div class="id" id="iDate"></div><div class="is" id="iSum"></div></div>
+<div class="idle" id="idle"><div class="drift" id="iDrift"></div><div class="ig" id="iGreet" hidden></div><div class="ic" id="iClock"></div><div class="id" id="iDate"></div><div class="ipray" id="iPray" hidden></div><div class="iprays" id="iPrays" hidden></div><div class="is" id="iSum"></div></div>
 <div class="toast" id="toast"></div>
 <script>
 /* =====================================================================
@@ -1245,6 +1259,9 @@ function renderPrayer(){
   if (n) { const h = `${icon("pray", 18)}<span><b>${n.name} ${fmtClock(n.at)}</b><span class="mut"> · ${n.inText}</span></span>`; if (pill.innerHTML !== h) pill.innerHTML = h; }
   row.hidden = $("prayLab").hidden = list.length < PRAYERS.length;
   if (!row.hidden) { const h = list.map(p => `<div class="${n && p.name === n.name ? "nx" : ""}"><span>${p.name}</span><b>${fmtClock(p.at, true)}</b></div>`).join(""); if (row.innerHTML !== h) row.innerHTML = h; }
+  $("iPray").hidden = !n; $("iPrays").hidden = list.length < PRAYERS.length;
+  if (n) { const h = `${icon("pray", 22)}<b>${n.name} ${fmtClock(n.at)}</b><span>${n.inText}</span>`; if ($("iPray").innerHTML !== h) $("iPray").innerHTML = h; }
+  if (!$("iPrays").hidden) { const h = list.map(p => `<span class="${n && p.name === n.name ? "nx" : ""}">${p.name} ${fmtClock(p.at, true)}</span>`).join(""); if ($("iPrays").innerHTML !== h) $("iPrays").innerHTML = h; }
   renderSummary();
 }
 /* ---- Automations card: the first few automations with on/off switches; "Manage" opens them all ---- */
@@ -1299,12 +1316,12 @@ function glowGradient(lights){
     return `radial-gradient(${GLOW_SIZES[l.slot]} at ${GLOW_SLOTS[l.slot]}, color-mix(in srgb, ${l.color} ${a}%, transparent), transparent 72%)`; });
   return [...g, GLOW_BASE].join(", ");
 }
+const glowLights = () => CONFIG.lights.map((l, slot) => ({ s: S[l.id], slot })).filter(x => x.s && x.s.state === "on")
+  .map(x => ({ slot: x.slot, color: lightColor(x.s), pct: pctOf(x.s) }));
 var shownGlow = "", glowFront = "glowA", glowSwaps = 0;
 function renderGlow(){
   if (!document.body.classList.contains("has-glow")) return;
-  const lights = CONFIG.lights.map((l, slot) => ({ s: S[l.id], slot })).filter(x => x.s && x.s.state === "on")
-    .map(x => ({ slot: x.slot, color: lightColor(x.s), pct: pctOf(x.s) }));
-  const g = glowGradient(lights);
+  const g = glowGradient(glowLights());
   if (g === shownGlow) return;
   shownGlow = g;
   const back = glowFront === "glowA" ? "glowB" : "glowA";
@@ -2138,10 +2155,15 @@ function tick(){
 }
 function renderIdleSummary(){
   const on = CONFIG.lights.filter(l => S[l.id] && S[l.id].state === "on").length, ac = S[CONFIG.climate];
-  const m = mediaEntity() && S[mediaEntity()];
-  $("iSum").innerHTML = `<span>${on ? on + " light" + (on > 1 ? "s" : "") + " on" : "Lights off"}</span>${ac ? `<span>${ac.state === "off" ? "AC off" : "AC " + fmtT(ac.attributes.temperature) + "°"}</span>` : ""}${m && m.state === "playing" && m.attributes.media_title ? `<span>♪ ${esc(m.attributes.media_title)}</span>` : ""}`;
+  const m = mediaEntity() && S[mediaEntity()], w = weatherEntity() && S[weatherEntity()];
+  const bits = [[ "bulb", on ? on + " light" + (on > 1 ? "s" : "") + " on" : "Lights off" ]];
+  if (ac) bits.push([ "snow", ac.state === "off" ? "AC off" : `AC ${fmtT(ac.attributes.temperature)}° ${nice(ac.state)}` ]);
+  if (w && w.attributes.temperature != null) bits.push([ WICON[w.state] || "cloud", Math.round(w.attributes.temperature) + "°" ]);
+  if (m && m.state === "playing" && m.attributes.media_title) bits.push([ "music", m.attributes.media_title ]);
+  const html = bits.map(([i, t]) => `<span>${icon(i, 16)}${esc(t)}</span>`).join("");
+  if ($("iSum").innerHTML !== html) $("iSum").innerHTML = html;
 }
-function sleep(){ closeSheet(); clearTimeout(lyTimer); if (focus) setFocus(""); document.body.classList.remove("roommode"); roomFit(false); $("idle").classList.add("show"); }
+function sleep(){ $("iDrift").style.background = glowGradient(glowLights()); renderIdleSummary(); renderPrayer(); closeSheet(); clearTimeout(lyTimer); if (focus) setFocus(""); document.body.classList.remove("roommode"); roomFit(false); $("idle").classList.add("show"); }
 function wake(){ lastTouch = Date.now(); if ($("idle").classList.contains("show")) swallowUntil = Math.max(swallowUntil === Infinity ? 0 : swallowUntil, Date.now() + 600); $("idle").classList.remove("show"); scheduleLyrics(); }
 ["pointerdown", "keydown"].forEach(ev => document.addEventListener(ev, () => { lastTouch = Date.now(); }, true));
 /* Waking: the first touch only wakes the screen. The overlay stays until the finger lifts, and any tap
@@ -2212,7 +2234,7 @@ function demoCall(domain, service, d){
 /* =====================================================================
    Auto-update: reload when a newer version is installed
    ===================================================================== */
-const VERSION = "2026.12.10.2";
+const VERSION = "2026.12.10.3";
 /* Home Assistant tells browsers to cache /local files for 31 days, so a plain reload can keep showing an
    old version. Check for a new version when the panel opens, when you come back to it, and every 5 min;
    if there is one, force-refresh the cached page and open it fresh. */
