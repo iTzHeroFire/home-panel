@@ -61,6 +61,13 @@ body.roommode .roomclock{display:block}
 .roomcard #roomMini svg{width:100%;height:100%}
 .roomcard .rcx{position:absolute;right:12px;top:12px;width:40px;height:40px;border-radius:20px;display:grid;place-items:center;background:rgba(20,18,16,.6);border:1px solid rgba(255,255,255,.12);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 html:has(body.has-room){background:#0d0c0b}
+/* Light glow: soft glows in the colours of the lights that are on. Two still layers crossfade
+   only when a light changes, so nothing moves behind the glass the rest of the time. */
+.bgglow{position:fixed;inset:-8%;z-index:-1;pointer-events:none;opacity:0;transition:opacity 1.2s ease}
+.bgglow.show{opacity:1}
+body:not(.has-glow) .bgglow{display:none}
+html:has(body.has-glow){background:#070605}
+body.has-glow{background:transparent}
 body.has-room{background:transparent}
 body.has-room .glass{--glass:rgba(22,20,18,.36)}
 .glass{background:var(--glass);border:1px solid var(--stroke);border-radius:var(--r);
@@ -479,6 +486,7 @@ body.isnight .night{opacity:1}
 </style>
 </head>
 <body>
+<div class="bgglow" id="glowA"></div><div class="bgglow" id="glowB"></div>
 <div class="room" id="room"></div>
 <div class="app" id="app">
   <aside class="side">
@@ -597,6 +605,7 @@ const ACCENTS = [
   { name: "Lavender", c: "#c9b0ff", ink: "#120a24" },
 ];
 const BACKDROPS = [
+  { name: "Light glow", bg1: "#16120f", bg2: "#070605", glow: true },
   { name: "Room", bg1: "#14120f", bg2: "#0d0c0b", room: true },
   { name: "Graphite", bg1: "#141417", bg2: "#050506" }, { name: "Midnight", bg1: "#0f1626", bg2: "#04060c" },
   { name: "Black", bg1: "#050505", bg2: "#000000" }, { name: "Mocha", bg1: "#1b1613", bg2: "#070504" },
@@ -710,11 +719,14 @@ const store = {
 };
 function applyTheme(){
   const a = ACCENTS.find(x => x.name === store.get("accent2", "Oak")) || ACCENTS[0];
-  const b = BACKDROPS.find(x => x.name === store.get("backdrop2", "Room")) || BACKDROPS[0];
+  if (!store.get("glowDefault", false)) { store.set("glowDefault", true); if (store.get("backdrop2", null) === "Room") store.set("backdrop2", "Light glow"); }   // one-time switch to the new default
+  const b = BACKDROPS.find(x => x.name === store.get("backdrop2", "Light glow")) || BACKDROPS[0];
   const r = document.documentElement.style;
   r.setProperty("--accent", a.c); r.setProperty("--accent-ink", a.ink);
   r.setProperty("--bg1", b.bg1); r.setProperty("--bg2", b.bg2);
   document.body.classList.toggle("has-room", !!b.room);
+  document.body.classList.toggle("has-glow", !!b.glow);
+  if (b.glow) { shownGlow = ""; Promise.resolve().then(renderGlow); }   // after startup: the state isn't loaded yet on the first call
   const room = document.getElementById("room"); if (room) room.style.display = b.room ? "" : "none";
 }
 applyTheme();
@@ -1176,7 +1188,7 @@ function applyStateChange(id, ns){
 }
 /* Which cards show which entities. Renderers are named so later features can add their own entries. */
 const RENDER_MAP = [
-  [id => id.startsWith("light."), ["renderLights", "renderRoom", "renderSummary", "renderSceneActive", "renderIdleSummary"]],
+  [id => id.startsWith("light."), ["renderLights", "renderRoom", "renderGlow", "renderSummary", "renderSceneActive", "renderIdleSummary"]],
   [id => id.startsWith("climate."), ["renderAC", "renderSummary", "renderSceneActive", "renderIdleSummary"]],
   [id => id.startsWith("media_player."), ["renderMusic", "renderIdleSummary"]],
   [id => id.startsWith("weather."), ["renderWeather"]],
@@ -1208,7 +1220,7 @@ function saveStateCache(now){
   store.set("stateCache", snap);
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") saveStateCache(true); });
-function render(){ saveStateCache(); renderSceneActive(); renderSummary(); renderLights(); renderAC(); renderMusic(); renderWeather(); renderSpeedLine(); renderPrayer(); renderAutomationsCard(); renderRoom(); renderIdleSummary(); }
+function render(){ saveStateCache(); renderSceneActive(); renderSummary(); renderLights(); renderAC(); renderMusic(); renderWeather(); renderGlow(); renderSpeedLine(); renderPrayer(); renderAutomationsCard(); renderRoom(); renderIdleSummary(); }
 
 const isPhone = () => matchMedia("(max-width:600px)").matches;
 /* ---- Prayer times (Home Assistant's Islamic Prayer Times integration: one timestamp sensor per prayer) ---- */
@@ -1276,6 +1288,28 @@ function renderSummary(){
     ""];
   const t = bits.filter(Boolean).join(" · ");
   if ($("date").textContent !== t) $("date").textContent = t;
+}
+
+/* ---- Light glow background ---- */
+const GLOW_SLOTS = ["62% 0%", "30% 0%", "22% 96%", "92% 62%"];      // Ceiling 1, Ceiling 2, Bed, Desk (CONFIG.lights order)
+const GLOW_SIZES = ["46% 40%", "46% 40%", "42% 48%", "40% 50%"];
+const GLOW_BASE = "linear-gradient(160deg,#16120f,#070605)";
+function glowGradient(lights){
+  const g = lights.map(l => { const a = Math.round((0.18 + 0.44 * Math.max(0, Math.min(100, l.pct)) / 100) * 100);
+    return `radial-gradient(${GLOW_SIZES[l.slot]} at ${GLOW_SLOTS[l.slot]}, color-mix(in srgb, ${l.color} ${a}%, transparent), transparent 72%)`; });
+  return [...g, GLOW_BASE].join(", ");
+}
+var shownGlow = "", glowFront = "glowA", glowSwaps = 0;
+function renderGlow(){
+  if (!document.body.classList.contains("has-glow")) return;
+  const lights = CONFIG.lights.map((l, slot) => ({ s: S[l.id], slot })).filter(x => x.s && x.s.state === "on")
+    .map(x => ({ slot: x.slot, color: lightColor(x.s), pct: pctOf(x.s) }));
+  const g = glowGradient(lights);
+  if (g === shownGlow) return;
+  shownGlow = g;
+  const back = glowFront === "glowA" ? "glowB" : "glowA";
+  $(back).style.background = g; $(back).classList.add("show"); $(glowFront).classList.remove("show");
+  glowFront = back; glowSwaps++;
 }
 
 /* ---- Your room, drawn from your video. Its LED strips follow the real lights,
@@ -2022,7 +2056,7 @@ function drawEditor(){
 
 /* Settings */
 function openSettings(){
-  const acc = store.get("accent2", "Oak"), bd = store.get("backdrop2", "Room");
+  const acc = store.get("accent2", "Oak"), bd = store.get("backdrop2", "Light glow");
   openSheet(`<h3>Appearance</h3><p class="hint">Saved on this device. Scenes are saved in Home Assistant and shared by all your devices.</p>
     <div class="sect"><span class="lab">Accent</span><div class="chiplist">${ACCENTS.map(a => `<button class="chip${a.name === acc ? " sel" : ""}" data-a="${a.name}"><span style="width:10px;height:10px;border-radius:5px;background:${a.c}"></span>${a.name}</button>`).join("")}</div></div>
     <div class="sect"><span class="lab">Background</span><div class="chiplist">${BACKDROPS.map(b => `<button class="chip${b.name === bd ? " sel" : ""}" data-b="${b.name}">${b.name}</button>`).join("")}</div></div>
@@ -2178,7 +2212,7 @@ function demoCall(domain, service, d){
 /* =====================================================================
    Auto-update: reload when a newer version is installed
    ===================================================================== */
-const VERSION = "2026.12.10.1";
+const VERSION = "2026.12.10.2";
 /* Home Assistant tells browsers to cache /local files for 31 days, so a plain reload can keep showing an
    old version. Check for a new version when the panel opens, when you come back to it, and every 5 min;
    if there is one, force-refresh the cached page and open it fresh. */
@@ -2245,7 +2279,7 @@ else {
   connect();
 }
 /* Test hook: the Playwright tests in tests/ wait for this, and get a handle on internals in demo mode only. */
-if (DEMO) window.__panel = { get S(){ return S; }, set S(v){ S = v; }, render, applyStateChange, panelEntityIds, resubscribeEntities, renderLog, get subscribedIds(){ return subscribedIds; }, nextPrayer, prayerTimes };
+if (DEMO) window.__panel = { get S(){ return S; }, set S(v){ S = v; }, render, applyStateChange, panelEntityIds, resubscribeEntities, renderLog, get subscribedIds(){ return subscribedIds; }, nextPrayer, prayerTimes, lightColor, glowGradient, get glowSwaps(){ return glowSwaps; } };
 window.__panelReady = true;
 </script>
 </body>
