@@ -17,5 +17,7 @@ def open_panel(pw, width=1080, height=810, query="", reduced_motion="no-preferen
         pg.on("console", lambda m: m.type == "error" and errors.append(m.text))
     pg.goto(INDEX + query)
     pg.wait_for_function("window.__panelReady === true", timeout=8000)
-    pg.wait_for_timeout(300)
+    # let the opening animation (cards sliding in, ~1.6 s) finish before measuring anything
+    pg.wait_for_function("!document.body.classList.contains('intro') && document.getAnimations().every(a => a.playState !== 'running' || a.effect.getTiming().iterations === Infinity)", timeout=8000)
+    pg.wait_for_timeout(150)
     return b, pg

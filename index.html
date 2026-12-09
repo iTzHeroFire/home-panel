@@ -37,7 +37,7 @@ svg{display:block}
 .room::after{content:"";position:absolute;inset:0;background:rgba(8,7,6,.42);pointer-events:none;transition:opacity .4s}
 body.roommode .room::after{opacity:0}
 .room svg{width:100%;height:100%;display:block;overflow:hidden}
-#roomMini svg{overflow:hidden}
+#roomMini svg{overflow:visible}   /* the card clips; wall and floor run past the drawing so there are no bars */
 .room .lg,.roomcard .lg{transition:opacity 1.2s ease}
 .room .dark,.roomcard .dark{transition:opacity 1.2s ease}
 .tags .tag{opacity:0;transition:opacity .3s;pointer-events:none}
@@ -65,10 +65,12 @@ body.has-room{background:transparent}
 body.has-room .glass{--glass:rgba(22,20,18,.36)}
 .glass{background:var(--glass);border:1px solid var(--stroke);border-radius:var(--r);
   -webkit-backdrop-filter:blur(16px) saturate(130%);backdrop-filter:blur(16px) saturate(130%);
-  box-shadow:0 1px 0 rgba(255,255,255,.07) inset,0 0 0 1px rgba(0,0,0,.25),0 30px 60px -28px rgba(0,0,0,.9),0 10px 22px -14px rgba(0,0,0,.7);
-  background-image:linear-gradient(180deg,color-mix(in srgb,var(--accent) 7%,transparent),transparent 42%)}
-.light.on{box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 30px 60px -28px rgba(0,0,0,.9),0 0 46px -14px var(--lc,#fff)}
-.ac:not(.off){box-shadow:0 1px 0 rgba(255,255,255,.08) inset,0 30px 60px -28px rgba(0,0,0,.9),0 0 60px -30px var(--accent)}
+  --edge:inset 0 1px 0 rgba(255,255,255,.16),inset 1px 0 0 rgba(255,255,255,.05),inset -1px 0 0 rgba(255,255,255,.03),inset 0 -1px 0 rgba(255,255,255,.04);
+  box-shadow:var(--edge),0 0 0 1px rgba(0,0,0,.25),0 30px 60px -28px rgba(0,0,0,.9),0 10px 22px -14px rgba(0,0,0,.7);
+  background-image:linear-gradient(180deg,rgba(255,255,255,.06),transparent 38%),linear-gradient(180deg,color-mix(in srgb,var(--accent) 7%,transparent),transparent 42%)}
+@media (prefers-reduced-transparency:reduce){.glass{-webkit-backdrop-filter:none;backdrop-filter:none;background-color:rgba(30,28,26,.97)}}
+.light.on{box-shadow:var(--edge),0 30px 60px -28px rgba(0,0,0,.9),0 0 46px -14px var(--lc,#fff)}
+.ac:not(.off){box-shadow:var(--edge),0 30px 60px -28px rgba(0,0,0,.9),0 0 60px -30px var(--accent)}
 .music.big .art{box-shadow:0 24px 50px -20px rgba(0,0,0,.9),0 0 70px -25px var(--accent)}
 .lab{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:600}
 .unavail{opacity:.4}
@@ -96,7 +98,7 @@ header{grid-area:head;display:flex;align-items:flex-end;justify-content:space-be
 .link:active,.link.on{background:var(--glass-hi);color:var(--text)}
 
 /* ---------- Music pill ---------- */
-.side{grid-area:music;display:flex;flex-direction:column;gap:14px;min-height:0}
+.side{grid-area:music;display:flex;flex-direction:column;gap:16px;min-height:0}
 .music{border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:12px;flex:0 0 auto;position:relative;overflow:hidden;min-height:0}
 .music>*{position:relative;z-index:1}
 .music .artbg{position:absolute;inset:-30px;z-index:0;background:center/cover no-repeat;filter:blur(40px) saturate(150%);opacity:0;transition:opacity .5s;will-change:transform}
@@ -135,11 +137,32 @@ html.vt .music,html.vt .wx,html.vt .ac,html.vt .net{transition:background .3s}
 .hr b{color:var(--text);font-weight:600;font-size:14px}
 .hr .rain{font-size:10px;color:#8ec5ff;height:12px}
 /* internet speed */
-.net{padding:14px 16px;flex:none}
-.net.slim .netsub{display:none}
-.net.slim .netbig{font-size:24px;margin-top:2px}
-.nethead{display:flex;align-items:center;justify-content:space-between}
-.netrun{width:34px;height:34px;border-radius:17px;display:grid;place-items:center;background:rgba(255,255,255,.07);color:var(--muted)}
+/* weather card extras: internet speed line, prayer times row (phone) */
+.wxspeed{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);margin-top:auto;padding-top:8px;border-top:1px solid rgba(255,255,255,.06);text-align:left;width:100%}
+.wxspeed b{color:var(--text);font-weight:600}
+.wxspeed.spin svg{animation:spin 1s linear infinite}
+.prayrow{display:none}
+#prayLab{display:none}
+/* automations card */
+.autos{padding:16px;display:flex;flex-direction:column;gap:10px;flex:0 0 auto;min-height:0;overflow:hidden}
+.autohead{display:flex;align-items:center;justify-content:space-between;margin:-4px 0 -2px}
+.autolist{display:flex;flex-direction:column;gap:12px}
+.arow{display:flex;align-items:center;gap:12px;text-align:left}
+.arow .aic{width:36px;height:36px;border-radius:18px;background:rgba(255,255,255,.08);display:grid;place-items:center;flex:none}
+.arow .grow{flex:1;min-width:0}
+.arow .at{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.arow .as{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.aempty{margin:0;font-size:13px;color:var(--muted)}
+.anew{width:100%}.anew .aic{background:transparent;border:1.5px dashed rgba(255,255,255,.22)}.anew .at{color:var(--muted)}
+.tgl{width:44px;height:26px;border-radius:13px;background:rgba(255,255,255,.16);position:relative;flex:none;transition:background .25s}
+.tgl i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:10px;background:#fff;transition:transform .3s var(--spring,ease)}
+.tgl.on{background:#5ee08a}.tgl.on i{transform:translateX(18px)}
+/* header: next prayer pill, connection dot */
+.praypill svg{color:var(--accent);flex:none}.praypill .mut{color:var(--muted);font-weight:400}
+.connp{width:42px;padding:0;justify-content:center}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+[hidden]{display:none!important}
+.netrun-unused{width:34px;height:34px;border-radius:17px;display:grid;place-items:center;background:rgba(255,255,255,.07);color:var(--muted)}
 .netrun.spin svg{animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 .netbig{font-size:34px;font-weight:200;letter-spacing:-1px;margin-top:6px;font-variant-numeric:tabular-nums}
@@ -202,7 +225,7 @@ html.vt .music,html.vt .wx,html.vt .ac,html.vt .net{transition:background .3s}
 @keyframes breathe{50%{opacity:.75}}
 
 /* ---------- AC ---------- */
-.rcol{grid-area:ac;display:flex;flex-direction:column;gap:14px;min-height:0}
+.rcol{grid-area:ac;display:flex;flex-direction:column;gap:16px;min-height:0}
 .ac{padding:16px;display:flex;flex-direction:column;min-height:0;flex:1 1 auto}
 .ac:not(.big) #fanRow,.ac:not(.big) #swingRow{display:none}
 .ac:not(.big) .dialc .big{font-size:48px}
@@ -233,7 +256,7 @@ html.vt .music,html.vt .wx,html.vt .ac,html.vt .net{transition:background .3s}
 .acrow{margin-top:14px}
 .acrow .lab{margin:0 0 8px 4px;font-size:11px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
-.chips button{height:34px;padding:0 12px;border-radius:17px;background:rgba(255,255,255,.07);font-size:13px;font-weight:500;color:var(--muted)}
+.chips button{height:32px;padding:0 11px;border-radius:16px;background:rgba(255,255,255,.07);font-size:12.5px;font-weight:500;color:var(--muted)}
 .chips button.sel{background:var(--accent);color:var(--accent-ink);font-weight:600}
 
 /* ---------- Sheet ---------- */
@@ -347,7 +370,7 @@ button:active{transform:scale(.94);transition-duration:.08s}
 .acinfo svg{flex:1;height:26px;min-width:0}
 .acinfo .tr{stroke:var(--accent);stroke-width:1.6;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .acinfo .ta{fill:color-mix(in srgb,var(--accent) 16%,transparent);stroke:none}
-.acinfo .ao{white-space:nowrap;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:12px;background:rgba(255,255,255,.06)}
+.acinfo .ao-unused{white-space:nowrap;font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px;padding:5px 10px;border-radius:12px;background:rgba(255,255,255,.06)}
 .acinfo .ao i{width:26px;height:15px;border-radius:8px;background:rgba(255,255,255,.18);position:relative;transition:background .3s}
 .acinfo .ao i::after{content:"";position:absolute;top:2px;left:2px;width:11px;height:11px;border-radius:6px;background:#fff;transition:transform .3s var(--spring,ease)}
 .acinfo .ao.on i{background:var(--accent)}
@@ -383,10 +406,10 @@ body.isnight .night{opacity:1}
   .scenes{grid-area:scenes;gap:8px;grid-auto-rows:auto}
   .roomcard{grid-area:room;min-height:0;scroll-snap-align:start;scroll-margin-left:14px}
   /* page-2 cards fill their area without stretching page-1 rows */
-  .roomcard,.wx,.net,.lyp{contain:size;min-height:0}
+  .roomcard,.wx,.autos,.lyp{contain:size;min-height:0}
   .wx{overflow:hidden}
   .lights{grid-area:lights;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:9px;min-height:0}
-  .wx{grid-area:wx}.net{grid-area:net}.offall{grid-area:off}.music{grid-area:music}.lyp{grid-area:lyp}
+  .wx{grid-area:wx}.autos{grid-area:net}.offall{grid-area:off}.music{grid-area:music}.lyp{grid-area:lyp}
   .ac{grid-area:ac}
   /* header */
   .clock{font-size:34px;letter-spacing:-1px}.greet{font-size:15px}.date{font-size:12px}
@@ -439,7 +462,19 @@ body.isnight .night{opacity:1}
   .ac.big .dialc{position:absolute;padding:0}
   .ac.big .dialwrap{flex:1;height:200px;max-width:220px}
   .ac.big #fanRow{display:block}.ac.big .acrow .lab{display:block}
-  .app[data-focus] .scenes,.app[data-focus] .lights{filter:brightness(.6)}
+  .app[data-focus] .scene::after,.app[data-focus] .light::after{content:"";position:absolute;inset:0;border-radius:inherit;background:rgba(0,0,0,.4);pointer-events:none}
+  .wx{justify-content:space-between}
+  .wx .prayrow:not([hidden]){display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+  .wx #prayLab:not([hidden]){display:block}
+  .wx .hours,.wx .prayrow{flex:1 1 0;min-height:0}
+  .wx .hr,.prayrow div{justify-content:center}
+  .wx .wxspeed{margin-top:0}
+  .prayrow div{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 0;border-radius:14px;background:rgba(255,255,255,.045);font-size:11px;color:var(--muted)}
+  .prayrow b{font-size:13px;color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
+  .prayrow div.nx{background:color-mix(in srgb,var(--accent) 16%,rgba(255,255,255,.05))}.prayrow div.nx span{color:var(--text)}
+  .wx .hr{padding:6px 0;gap:3px}.wx .hr .rain{height:10px}
+  .ac{align-content:space-between}
+  .autos{padding:12px 14px;gap:8px;border-radius:22px}
 }
 </style>
 </head>
@@ -469,13 +504,17 @@ body.isnight .night{opacity:1}
     <div class="wxnow"><div><div class="wxt" id="wxT">--°</div><div class="wxc" id="wxC">Weather</div></div><div class="wxic" id="wxIc"></div></div>
     <div class="lab hlab" style="font-size:11px">Next hours</div>
     <div class="hours" id="hours"></div>
+    <div class="lab hlab" id="prayLab" style="font-size:11px" hidden>Prayer times</div>
+    <div class="prayrow" id="prayRow" hidden></div>
+    <button class="wxspeed" id="wxSpeed" hidden aria-label="Run a speed test"></button>
   </section>
   </aside>
 
   <header>
     <div class="hleft"><div class="clock" id="clock">--:--</div><div><div class="greet" id="greet"></div><div class="date" id="date"></div></div></div>
     <div class="hright">
-      <div class="pill glass"><span class="dot" id="conn"></span><span id="connTxt">Connecting</span></div>
+      <div class="pill glass praypill" id="prayerPill" hidden></div>
+      <div class="pill glass connp" title="Connection"><span class="dot" id="conn"></span><span class="sr" id="connTxt">Connecting</span></div>
       <button class="iconbtn glass" id="settingsBtn" aria-label="Settings"></button>
     </div>
   </header>
@@ -498,14 +537,13 @@ body.isnight .night{opacity:1}
     </div>
     <button class="step" id="tUp" aria-label="Raise"></button></div>
     <div class="acrow"><div class="lab">Mode</div><div class="chips" id="modes"></div></div>
-    <div class="acinfo" id="acInfo"><svg id="trend" viewBox="0 0 200 26" preserveAspectRatio="none"></svg><button class="ao" id="acAuto" aria-label="Turn the 7:30 AM auto-off on or off"></button></div>
+    <div class="acinfo" id="acInfo"><svg id="trend" viewBox="0 0 200 26" preserveAspectRatio="none"></svg></div>
     <div class="acrow" id="fanRow"><div class="lab">Fan</div><div class="chips" id="fans"></div></div>
     <div class="acrow" id="swingRow"><div class="lab">Swing</div><div class="chips" id="swings"></div></div>
   </section>
-  <section class="net glass" id="net">
-    <div class="nethead"><span class="lab">Internet speed</span><button class="netrun" id="netRun" aria-label="Run speed test"></button></div>
-    <div class="netbig" id="netDown">--<small>Mbps</small></div>
-    <div class="netsub" id="netSub">Not set up yet</div>
+  <section class="autos glass" id="autos">
+    <div class="autohead"><span class="lab">Automations</span><button class="link" id="autosManage">Manage</button></div>
+    <div class="autolist" id="autoList"></div>
   </section>
   <button class="offall glass" id="offAll"><span class="oic" id="offIco"></span><span><div class="ot" id="offT">Everything off</div><div class="os" id="offS">Lights, AC and music</div></span></button>
   </section>
@@ -1067,40 +1105,10 @@ async function ensureEverythingOff(){
   try { await api("POST", "/api/config/script/config/panel_everything_off", { alias: "Everything off", icon: "mdi:power", mode: "restart", sequence: seq }); }
   catch (e) { console.warn("everything-off script", e); }
 }
-async function ensureAutoOff(force){
-  if (DEMO) return;
-  const exists = Object.keys(S).some(k => k.startsWith("automation.") && S[k].attributes.id === "panel_ac_off_0730");
-  if (exists) return;   // already there — leave it (and whether it's enabled) alone
-  try {
-    await api("POST", "/api/config/automation/config/panel_ac_off_0730", {
-      alias: "Panel · AC off at 7:30 AM", description: "Created by the wall panel",
-      triggers: [{ trigger: "time", at: AUTO_OFF + ":00" }],
-      conditions: [{ condition: "not", conditions: [{ condition: "state", entity_id: CONFIG.climate, state: "off" }] }],
-      actions: [{ action: "climate.set_hvac_mode", target: { entity_id: CONFIG.climate }, data: { hvac_mode: "off" } }],
-      mode: "single" });
-  } catch (e) { console.warn("auto-off", e); }
-}
-/* The auto-off can be switched on/off from the AC card (it enables/disables the automation). */
-function autoOffEntity(){ return Object.keys(S).find(k => k.startsWith("automation.") && S[k].attributes.id === "panel_ac_off_0730"); }
-let demoAutoOff = true;
-function renderAutoOff(){
-  const id = autoOffEntity(), on = DEMO ? demoAutoOff : !!id && S[id].state === "on";
-  const b = $("acAuto"); if (!b) return;
-  b.classList.toggle("on", on);
-  b.innerHTML = `<i></i>${on ? "Off at 7:30 AM" : "Auto-off disabled"}`;
-}
-function toggleAutoOff(){
-  if (DEMO) { demoAutoOff = !demoAutoOff; renderAutoOff(); return; }
-  const id = autoOffEntity(); if (!id) return toast("Auto-off is still being set up — try again in a moment");
-  const on = S[id].state === "on";
-  S[id].state = on ? "off" : "on"; renderAutoOff();                       // update instantly
-  call("automation", on ? "turn_off" : "turn_on", { entity_id: id });
-  toast(on ? "The AC won't turn off at 7:30 AM" : "The AC will turn off at 7:30 AM");
-}
-let syncedOnce = false;
+/* The 7:30 AM AC auto-off is now a normal automation, managed from the Automations card. */
 async function syncScripts(force){
   if (DEMO || (syncedOnce && !force)) return; syncedOnce = true;
-  ensureAutoOff(force); ensureSmooth();
+  ensureSmooth();
   try {
     const keep = new Set(SCENES.map(scriptKey)); keep.add("panel_everything_off");   // never delete the Everything off script
     for (const sc of SCENES) {
@@ -1172,9 +1180,10 @@ const RENDER_MAP = [
   [id => id.startsWith("climate."), ["renderAC", "renderSummary", "renderSceneActive", "renderIdleSummary"]],
   [id => id.startsWith("media_player."), ["renderMusic", "renderIdleSummary"]],
   [id => id.startsWith("weather."), ["renderWeather"]],
-  [id => id.startsWith("sensor.") && id.includes("speedtest"), ["renderNet"]],
+  [id => id.startsWith("sensor.") && id.includes("speedtest"), ["renderSpeedLine"]],
+  [id => id.startsWith("sensor.") && /fajr|dhuhr|asr|maghrib|isha/.test(id), ["renderPrayer"]],
   [id => id.startsWith("script."), ["renderSceneActive"]],
-  [id => id.startsWith("automation."), ["renderAutoOff"]],
+  [id => id.startsWith("automation."), ["renderAutomationsCard"]],
 ];
 const renderLog = [];          // renderer names, in the order they ran (read by the tests)
 const dirty = new Set(); let dirtyQueued = false;
@@ -1199,14 +1208,70 @@ function saveStateCache(now){
   store.set("stateCache", snap);
 }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") saveStateCache(true); });
-function render(){ saveStateCache(); renderSceneActive(); renderSummary(); renderLights(); renderAC(); renderMusic(); renderWeather(); renderNet(); renderRoom(); renderIdleSummary(); }
+function render(){ saveStateCache(); renderSceneActive(); renderSummary(); renderLights(); renderAC(); renderMusic(); renderWeather(); renderSpeedLine(); renderPrayer(); renderAutomationsCard(); renderRoom(); renderIdleSummary(); }
+
+const isPhone = () => matchMedia("(max-width:600px)").matches;
+/* ---- Prayer times (Home Assistant's Islamic Prayer Times integration: one timestamp sensor per prayer) ---- */
+const PRAYERS = ["Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"];
+function prayerEntity(name){ const re = new RegExp(`(^sensor\\.|_)${name.toLowerCase()}(_|$)`); return Object.keys(S).find(id => re.test(id)); }
+function prayerTimes(){
+  return PRAYERS.map(name => { const st = S[prayerEntity(name)], t = st ? Date.parse(st.state) : NaN; return isNaN(t) ? null : { name, at: new Date(t) }; }).filter(Boolean);
+}
+/* Next prayer after `now`. The sensors give today's times, so each time is moved to its next occurrence. */
+function nextPrayer(now = new Date()){
+  const list = prayerTimes(); if (!list.length) return null;
+  const next = list.map(p => { const at = new Date(now); at.setHours(p.at.getHours(), p.at.getMinutes(), 0, 0); if (at <= now) at.setDate(at.getDate() + 1); return { name: p.name, at }; })
+    .sort((a, b) => a.at - b.at)[0];
+  const mins = Math.max(0, Math.round((next.at - now) / 60000)), h = Math.floor(mins / 60), m = mins % 60;
+  next.inText = mins < 1 ? "now" : "in " + (h ? `${h}h ${m}m` : `${m}m`);
+  return next;
+}
+const fmtClock = (d, short) => d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(short ? /\s?[AP]M$/ : /^$/, "");
+function renderPrayer(){
+  const n = nextPrayer(), list = prayerTimes(), pill = $("prayerPill"), row = $("prayRow");
+  pill.hidden = !n;
+  if (n) { const h = `${icon("pray", 18)}<span><b>${n.name} ${fmtClock(n.at)}</b><span class="mut"> · ${n.inText}</span></span>`; if (pill.innerHTML !== h) pill.innerHTML = h; }
+  row.hidden = $("prayLab").hidden = list.length < PRAYERS.length;
+  if (!row.hidden) { const h = list.map(p => `<div class="${n && p.name === n.name ? "nx" : ""}"><span>${p.name}</span><b>${fmtClock(p.at, true)}</b></div>`).join(""); if (row.innerHTML !== h) row.innerHTML = h; }
+  renderSummary();
+}
+/* ---- Automations card: the first few automations with on/off switches; "Manage" opens them all ---- */
+const autoName = st => String(st.attributes.friendly_name || st.entity_id).replace(/^Panel\s*·\s*/, "");
+function automationList(){
+  return Object.keys(S).filter(k => k.startsWith("automation.")).map(id => ({ id, st: S[id], name: autoName(S[id]) }))
+    .sort((a, b) => (b.st.state === "on") - (a.st.state === "on") || a.name.localeCompare(b.name));
+}
+function autoIcon(a){ const n = a.name.toLowerCase(); return /\bac\b|air|cool/.test(n) ? "power" : /fajr|dhuhr|asr|maghrib|isha|prayer/.test(n) ? "pray" : /study/.test(n) ? "book" : /sleep|night/.test(n) ? "moon" : /light|lamp/.test(n) ? "bulb" : "sparkle"; }
+function autoSub(a){ const lt = a.st.attributes.last_triggered; return lt ? "Last ran " + ago(lt) : a.st.state === "on" ? "On" : "Off"; }
+function autoRow(a){
+  return `<div class="arow"><span class="aic">${icon(autoIcon(a), 18)}</span><span class="grow"><div class="at">${esc(a.name)}</div><div class="as">${esc(autoSub(a))}</div></span><button class="tgl${a.st.state === "on" ? " on" : ""}" data-auto="${a.id}" aria-label="Turn ${esc(a.name)} on or off"><i></i></button></div>`;
+}
+const NEW_AUTO_ROW = `<button class="arow anew" data-new><span class="aic">${icon("plus", 18)}</span><span class="grow"><div class="at">New automation</div><div class="as">Time, sunrise, prayer or a device</div></span></button>`;
+function renderAutomationsCard(){
+  const max = isPhone() ? 2 : 3, list = automationList().slice(0, max);
+  const html = list.map(autoRow).join("") + (list.length < max ? NEW_AUTO_ROW : "");
+  if ($("autoList").dataset.h !== html) { $("autoList").dataset.h = html; $("autoList").innerHTML = html; }
+  if (sheetMode && sheetMode.type === "autos") openAutomations();
+}
+function toggleAutomation(id){
+  const st = S[id]; if (!st) return; const on = st.state === "on";
+  S[id] = { ...st, state: on ? "off" : "on" }; renderAutomationsCard();      // show it straight away
+  call("automation", on ? "turn_off" : "turn_on", { entity_id: id });
+}
+function openAutomations(){
+  const list = automationList();
+  openSheet(`<h3>Automations</h3><p class="hint">Saved in Home Assistant, so they work the same from the iPad, phone, PC and Siri.</p>
+    <div class="sect autolist">${list.length ? list.map(autoRow).join("") : `<p class="aempty">No automations yet.</p>`}</div>`, { type: "autos" });
+  $("sheetBody").onclick = e => { const t = e.target.closest("[data-auto]"); if (t) toggleAutomation(t.dataset.auto); };
+}
 
 /* ---- One-line summary under the greeting ---- */
 let todayStr = "";
 function renderSummary(){
   const on = CONFIG.lights.filter(l => S[l.id] && S[l.id].state === "on").length, ac = S[CONFIG.climate];
   const m = mediaEntity() && S[mediaEntity()];
-  const bits = [todayStr, on ? `${on} light${on > 1 ? "s" : ""} on` : "Lights off",
+  const np = isPhone() && nextPrayer();
+  const bits = np ? [todayStr, `${np.name} ${np.inText}`] : [todayStr, on ? `${on} light${on > 1 ? "s" : ""} on` : "Lights off",
     ac && ac.state !== "unavailable" ? (ac.state === "off" ? "AC off" : `AC ${fmtT(ac.attributes.temperature)}°`) : "",
     ""];
   const t = bits.filter(Boolean).join(" · ");
@@ -1232,18 +1297,18 @@ function roomSVG(p, fit){
   <g class="lg" data-l="3" data-x="${p}g3"><ellipse cx="1260" cy="398" rx="320" ry="270" fill="${u("rS")}" clip-path="${u("below")}"/><ellipse cx="1270" cy="652" rx="270" ry="34" fill="${u("pS")}"/><rect x="1000" y="397" width="520" height="4" rx="2" fill="currentColor"/></g>`;
 return `<svg viewBox="0 0 1600 1000" preserveAspectRatio="${fit}">
   <defs>
-    <linearGradient id="${p}wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dedbd6"/><stop offset="1" stop-color="#cfcbc5"/></linearGradient>
-    <linearGradient id="${p}floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9ad98"/><stop offset="1" stop-color="#998d77"/></linearGradient>
+    <linearGradient id="${p}wall" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="1000"><stop offset="0" stop-color="#dedbd6"/><stop offset="1" stop-color="#cfcbc5"/></linearGradient>
+    <linearGradient id="${p}floor" gradientUnits="userSpaceOnUse" x1="0" y1="820" x2="0" y2="1000"><stop offset="0" stop-color="#b9ad98"/><stop offset="1" stop-color="#998d77"/></linearGradient>
     <linearGradient id="${p}oak" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9a7a50"/><stop offset="1" stop-color="#6e5536"/></linearGradient>
     ${glow("gC1")}${glow("gC2")}${glow("gS")}${glow("gB")}${pool("pB")}${pool("pS")}
     <radialGradient id="${p}rC1" cx=".5" cy="0" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset=".45" stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
     <radialGradient id="${p}rC2" cx=".5" cy="0" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset=".45" stop-color="#fff" stop-opacity=".18"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
     <clipPath id="${p}below"><rect x="0" y="399" width="1600" height="601"/></clipPath>
     <radialGradient id="${p}rS" cx=".5" cy="0" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".5" stop-color="#fff" stop-opacity=".15"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
-    <radialGradient id="${p}vig" cx=".5" cy=".45" r=".8"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient>
-  <clipPath id="${p}clipall"><rect width="1600" height="1000"/></clipPath></defs><g clip-path="url(#${p}clipall)">
-  <rect width="1600" height="1000" fill="${u("wall")}"/>
-  <rect y="820" width="1600" height="180" fill="${u("floor")}"/>
+    <radialGradient id="${p}vig" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(800 450) scale(1280 800)"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient>
+  <clipPath id="${p}clipall"><rect x="-1600" y="-1000" width="4800" height="3000"/></clipPath></defs><g clip-path="url(#${p}clipall)">
+  <rect x="-1600" y="-1000" width="4800" height="1820" fill="${u("wall")}"/>
+  <rect x="-1600" y="820" width="4800" height="1180" fill="${u("floor")}"/>
   <path d="M0 820 H1600" stroke="#a69a85" stroke-width="3"/>
   <g class="lg" data-l="0" id="${p}g0"><ellipse cx="400" cy="104" rx="460" ry="420" fill="${u("rC1")}"/><rect x="20" y="95" width="760" height="12" rx="6" fill="currentColor" opacity=".35"/><rect x="20" y="98" width="760" height="5" rx="2.5" fill="currentColor"/></g>
   <g class="lg" data-l="1" id="${p}g1"><ellipse cx="1200" cy="104" rx="460" ry="420" fill="${u("rC2")}"/><rect x="820" y="95" width="760" height="12" rx="6" fill="currentColor" opacity=".35"/><rect x="820" y="98" width="760" height="5" rx="2.5" fill="currentColor"/></g>
@@ -1265,9 +1330,9 @@ return `<svg viewBox="0 0 1600 1000" preserveAspectRatio="${fit}">
   <rect x="1030" y="650" width="480" height="20" rx="4" fill="${u("oak")}"/>
   <path d="M1080 670 V820 M1460 670 V820 M1050 820 H1110 M1430 820 H1490" stroke="#0e0d0c" stroke-width="12" stroke-linecap="round"/>
   <path d="M1090 600 q20-40 60-20 v120 h-50 z" fill="#77797c"/><path d="M1110 700 v80 M1080 790 h70" stroke="#3a3a38" stroke-width="8" stroke-linecap="round"/>
-  <rect class="dark" width="1600" height="1000" fill="#07070c" opacity=".6"/>
+  <rect class="dark" x="-1600" y="-1000" width="4800" height="3000" fill="#07070c" opacity=".6"/>
   <g opacity=".7">${GLOWS}</g>
-  <rect width="1600" height="1000" fill="${u("vig")}"/>
+  <rect x="-1600" y="-1000" width="4800" height="3000" fill="${u("vig")}"/>
   <g class="spots">${ROOM_SPOTS.map(s => `<rect class="hit" data-spot="${s.key}" x="${s.hit[0]}" y="${s.hit[1]}" width="${s.hit[2]}" height="${s.hit[3]}" fill="transparent"/>`).join("")}</g>
   <g class="tags">${ROOM_SPOTS.map(s => `<g class="tag" data-tag="${s.key}" transform="translate(${s.tag[0]},${s.tag[1]})"><rect x="-95" y="-26" width="190" height="52" rx="26"/><circle class="td" cx="-66" cy="0" r="9"/><text class="tn" x="-48" y="-3"></text><text class="ts" x="-48" y="17"></text></g>`).join("")}</g>
   </g></svg>`;
@@ -1534,7 +1599,6 @@ function renderAC(){
   drawArc(t == null ? 0 : (t - minT) / (maxT - minT), minT, maxT);
   const room = a.current_temperature ? `Room ${Math.round(a.current_temperature)}°` : "";
   $("tSub").textContent = [room, off ? "Off" : MODE_LABEL[s.state] || nice(s.state)].filter(Boolean).join(" · ");
-  renderAutoOff();
   renderChips($("modes"), (a.hvac_modes || []).filter(m => m !== "off"), s.state, m => call("climate", "set_hvac_mode", { entity_id: CONFIG.climate, hvac_mode: m }), MODE_LABEL);
   $("fanRow").hidden = !a.fan_modes;
   if (a.fan_modes) renderChips($("fans"), a.fan_modes, a.fan_mode, m => call("climate", "set_fan_mode", { entity_id: CONFIG.climate, fan_mode: m }));
@@ -1809,26 +1873,26 @@ let ookla = null;
 async function loadOokla(){
   if (DEMO) return;
   try { const r = await fetch(ORIGIN + "/local/speed.json?t=" + Date.now(), { cache: "no-store" }); if (r.ok) { const j = await r.json(); if (j.download) ookla = j; } } catch {}
-  renderNet();
+  renderSpeedLine();
 }
-function renderNet(){
-  if (ookla) {
-    const mb = b => Math.round(b * 8 / 1e6);
-    $("netDown").innerHTML = mb(ookla.download.bandwidth) + "<small>Mbps</small>";
-    $("netSub").innerHTML = `<span>↑ <b>${mb(ookla.upload.bandwidth)}</b></span><span><b>${Math.round(ookla.ping.latency)}</b> ms</span><span>${ago(ookla.timestamp)}</span>`;
-    return;
+function renderSpeedLine(){
+  const el = $("wxSpeed"); let down, when;
+  if (ookla) { down = Math.round(ookla.download.bandwidth * 8 / 1e6); when = ago(ookla.timestamp); }
+  else {
+    const ids = speedIds(), d = num(S[ids.down]);
+    if (!ids.down) { el.hidden = true; return; }
+    down = d == null ? "--" : Math.round(d); when = S[ids.down] ? ago(S[ids.down].last_updated) : "";
   }
-  const ids = speedIds(), d = num(S[ids.down]), u = num(S[ids.up]), p = num(S[ids.ping]);
-  if (!ids.down) { $("netDown").innerHTML = `--<small>Mbps</small>`; $("netSub").textContent = "Speed test not set up"; return; }
-  $("netDown").innerHTML = (d == null ? "--" : Math.round(d)) + "<small>Mbps</small>";
-  $("netSub").innerHTML = `<span>↑ <b>${u == null ? "--" : Math.round(u)}</b></span><span><b>${p == null ? "--" : Math.round(p)}</b> ms</span><span>${S[ids.down] ? ago(S[ids.down].last_updated) : ""}</span>`;
+  el.hidden = false;
+  const html = `${icon("bolt", 16)}<span>Internet <b>${down} Mbps</b>${when ? " · " + when : ""}</span>`;
+  if (el.innerHTML !== html) el.innerHTML = html;
 }
 function runSpeedtest(){
   if (netTesting) return;
   const ids = speedIds();
-  netTesting = true; $("netRun").classList.add("spin"); toast("Testing speed… about 30 seconds");
-  const done = () => { netTesting = false; $("netRun").classList.remove("spin"); };
-  if (DEMO) return setTimeout(() => { S[ids.down].state = String(90 + Math.round(Math.random() * 60)); S[ids.down].last_updated = new Date().toISOString(); renderNet(); done(); }, 1500);
+  netTesting = true; $("wxSpeed").classList.add("spin"); toast("Testing speed… about 30 seconds");
+  const done = () => { netTesting = false; $("wxSpeed").classList.remove("spin"); };
+  if (DEMO) return setTimeout(() => { S[ids.down].state = String(90 + Math.round(Math.random() * 60)); S[ids.down].last_updated = new Date().toISOString(); renderSpeedLine(); done(); }, 1500);
   send({ type: "call_service", domain: "shell_command", service: "speedtest", service_data: {} })
     .then(() => loadOokla())
     .catch(() => ids.down ? call("homeassistant", "update_entity", { entity_id: [ids.down, ids.up, ids.ping].filter(Boolean) }) : toast("Speed test isn't set up yet"))
@@ -1984,7 +2048,7 @@ function setFocus(f){
     $("music").classList.toggle("big", f === "music"); $("music").classList.toggle("slim", f === "wx");
     $("wx").classList.toggle("slim", f === "music");
     $("wx").classList.toggle("big", f === "wx");
-    $("ac").classList.toggle("big", f === "ac"); $("net").classList.toggle("slim", f === "ac");
+    $("ac").classList.toggle("big", f === "ac"); $("autos").classList.toggle("slim", f === "ac");
     $("lyp").classList.toggle("big", f === "ly");
     if (f === "ly") { $("music").classList.add("slim"); $("wx").classList.add("slim"); }
     renderWeather(); LY.cur = -1; scheduleLyrics();
@@ -2019,6 +2083,7 @@ function disarmOff(){ clearTimeout(offTimer); $("offAll").classList.remove("arm"
    Clock, idle screen, toast
    ===================================================================== */
 let lastTouch = Date.now();
+let prayerTicked = false;
 function tick(){
   const d = new Date();
   const parts = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true }).split(" ");
@@ -2027,6 +2092,7 @@ function tick(){
   const html = `${time}<span class="ampm">${ampm}</span>`;
   if ($("clock").innerHTML !== html) { $("clock").innerHTML = html; $("roomClock").innerHTML = html; $("iClock").innerHTML = html; }
   if (todayStr !== date) { todayStr = date; renderSummary(); }
+  if (d.getSeconds() === 0 || !prayerTicked) { prayerTicked = true; renderPrayer(); }
   $("iDate").textContent = date;
   const nightNow = store.get("nightDim", true) && (d.getHours() >= 23 || d.getHours() < 6);
   document.body.classList.toggle("isnight", nightNow);
@@ -2071,6 +2137,10 @@ function demoStates(){
       media_duration: 214, media_position: 62, media_position_updated_at: new Date().toISOString(), volume_level: .45, shuffle: true, repeat: "off",
       source: "Fahad's PC", source_list: ["Fahad's PC", "Fahad's iPhone", "Living room speaker"] } },
     "weather.forecast_home": { entity_id: "weather.forecast_home", state: "partlycloudy", attributes: { temperature: 30, humidity: 74 } },
+    ...Object.fromEntries([["fajr", 5, 4], ["dhuhr", 12, 16], ["asr", 15, 36], ["maghrib", 18, 4], ["isha", 19, 19]].map(([n, h, m]) => {
+      const t = new Date(); t.setHours(h, m, 0, 0); const id = "sensor.islamic_prayer_times_" + n + "_prayer";
+      return [id, { entity_id: id, state: t.toISOString(), attributes: { device_class: "timestamp", friendly_name: n[0].toUpperCase() + n.slice(1) + " prayer" } }]; })),
+    "automation.panel_ac_off_at_7_30_am": { entity_id: "automation.panel_ac_off_at_7_30_am", state: "on", attributes: { id: "panel_ac_off_0730", friendly_name: "Panel · AC off at 7:30 AM", last_triggered: null } },
     "sensor.speedtest_download": { entity_id: "sensor.speedtest_download", state: "118.4", last_updated: new Date(Date.now() - 12 * 60000).toISOString(), attributes: {} },
     "sensor.speedtest_upload": { entity_id: "sensor.speedtest_upload", state: "96.2", last_updated: new Date().toISOString(), attributes: {} },
     "sensor.speedtest_ping": { entity_id: "sensor.speedtest_ping", state: "9", last_updated: new Date().toISOString(), attributes: {} },
@@ -2089,6 +2159,8 @@ function demoCall(domain, service, d){
       if (service === "turn_off") s.state = "off"; if (service === "set_hvac_mode") s.state = d.hvac_mode;
       if (service === "set_temperature") { a.temperature = d.temperature; if (d.hvac_mode) s.state = d.hvac_mode; }
       if (service === "set_fan_mode") a.fan_mode = d.fan_mode;
+    } else if (domain === "automation") {
+      if (service === "turn_on" || service === "turn_off") s.state = service === "turn_on" ? "on" : "off";
     } else if (domain === "media_player") {
       if (service === "media_play_pause") { a.media_position = position(s); a.media_position_updated_at = new Date().toISOString(); s.state = s.state === "playing" ? "paused" : "playing"; }
       if (service === "media_pause") s.state = "paused";
@@ -2106,7 +2178,7 @@ function demoCall(domain, service, d){
 /* =====================================================================
    Auto-update: reload when a newer version is installed
    ===================================================================== */
-const VERSION = "2026.12.09.2";
+const VERSION = "2026.12.10.1";
 /* Home Assistant tells browsers to cache /local files for 31 days, so a plain reload can keep showing an
    old version. Check for a new version when the panel opens, when you come back to it, and every 5 min;
    if there is one, force-refresh the cached page and open it fresh. */
@@ -2134,7 +2206,6 @@ $("mShuf").innerHTML = icon("shuffle", 18); $("mRep").innerHTML = icon("repeat",
 $("sheetClose").innerHTML = icon("close", 18); $("acName").textContent = CONFIG.climateName;
 $("tUp").onclick = () => stepTemp(1); $("tDown").onclick = () => stepTemp(-1); $("acPower").onclick = acPower;
 $("allLights").onclick = () => openLightSheet(-1);
-$("acAuto").onclick = e => { e.stopPropagation(); toggleAutoOff(); };
 $("allOff").onclick = () => call("light", "turn_off", { entity_id: CONFIG.lights.map(l => l.id) });
 $("editBtn").onclick = () => vt(() => { editing = !editing; buildScenes(); });
 $("settingsBtn").onclick = openSettings; $("scrim").onclick = closeSheet; $("sheetClose").onclick = closeSheet;
@@ -2150,7 +2221,10 @@ $("roomOpen").onclick = e => { e.stopPropagation(); closeSheet(); roomFit(true);
 $("roomExit").onclick = () => { roomFit(false); document.body.classList.remove("roommode"); };
 $("mMini").onclick = playPause;
 $("offIco").innerHTML = icon("power", 20); $("offAll").onclick = everythingOff;
-$("netRun").innerHTML = icon("refresh", 16); $("netRun").onclick = runSpeedtest;
+$("wxSpeed").onclick = e => { e.stopPropagation(); runSpeedtest(); };
+$("autosManage").onclick = e => { e.stopPropagation(); openAutomations(); };
+$("autoList").onclick = e => { const t = e.target.closest("[data-auto]"); if (t) { e.stopPropagation(); toggleAutomation(t.dataset.auto); }
+  else if (e.target.closest("[data-new]")) { e.stopPropagation(); openAutomations(); } };
 bindBar($("vol"), "vol", p => { const v = Math.round(p * 100) / 100; mOpt((st, at) => at.volume_level = v); mcall("volume_set", { volume_level: v }); }, $("volFill"));
 bindBar($("prog"), "prog", p => { const s = S[mediaEntity()]; if (s && s.attributes.media_duration) { const v = Math.round(p * s.attributes.media_duration); mOpt((st, at) => { at.media_position = v; at.media_position_updated_at = new Date().toISOString(); }); mcall("media_seek", { seek_position: v }); LY.cur = -1; setTimeout(scheduleLyrics, 50); } }, $("progFill"));
 window.addEventListener("resize", () => buildScenes());
@@ -2171,7 +2245,7 @@ else {
   connect();
 }
 /* Test hook: the Playwright tests in tests/ wait for this, and get a handle on internals in demo mode only. */
-if (DEMO) window.__panel = { get S(){ return S; }, set S(v){ S = v; }, render, applyStateChange, panelEntityIds, resubscribeEntities, renderLog, get subscribedIds(){ return subscribedIds; } };
+if (DEMO) window.__panel = { get S(){ return S; }, set S(v){ S = v; }, render, applyStateChange, panelEntityIds, resubscribeEntities, renderLog, get subscribedIds(){ return subscribedIds; }, nextPrayer, prayerTimes };
 window.__panelReady = true;
 </script>
 </body>
