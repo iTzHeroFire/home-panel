@@ -160,7 +160,28 @@ html.vt .music,html.vt .wx,html.vt .ac,html.vt .net{transition:background .3s}
 .arow .at{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .arow .as{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .aempty{margin:0;font-size:13px;color:var(--muted)}
-.anew{width:100%}.anew .aic{background:transparent;border:1.5px dashed rgba(255,255,255,.22)}.anew .at{color:var(--muted)}
+.anew{width:100%}
+.anext{font-size:11.5px;color:var(--muted);text-align:right;line-height:1.35;white-space:nowrap}
+.alist .arow{padding:12px 14px;border-radius:18px;background:rgba(255,255,255,.06);cursor:pointer}
+.alist .anew{background:transparent;border:1.5px dashed rgba(255,255,255,.16)}
+.ablk{margin-top:12px;padding:14px 16px;border-radius:20px;background:rgba(255,255,255,.05)}
+.abh{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.abh .n{width:26px;height:26px;border-radius:13px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-size:13px;font-weight:700}
+.abh b{font-size:15px}.abh .h{color:var(--muted);font-size:13px;margin-left:auto}
+.abig{display:flex;align-items:center;gap:14px;margin-top:12px;flex-wrap:wrap}
+.ablk .atime{width:auto;min-width:150px;font-size:26px;font-weight:300;height:52px}
+.adays{display:flex;gap:6px;margin-left:auto}
+.adays button{width:34px;height:34px;border-radius:17px;font-size:13px;font-weight:600;background:rgba(255,255,255,.07);color:var(--muted)}
+.adays button.sel{background:var(--accent);color:var(--accent-ink)}
+.aact{display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border-radius:16px;background:rgba(255,255,255,.06);margin-bottom:8px;width:100%;text-align:left}
+.aact .aic{width:36px;height:36px;border-radius:18px;background:rgba(255,255,255,.08);display:grid;place-items:center;flex:none}
+.aact .grow{flex:1;min-width:0}.aact small{display:block;color:var(--muted);font-size:12.5px}
+.anewact{background:transparent;border:1.5px dashed rgba(255,255,255,.16);color:var(--muted);align-items:center}
+.arm{width:30px;height:30px;border-radius:15px;background:rgba(255,255,255,.08);display:grid;place-items:center;flex:none}
+.arow2{display:flex;align-items:center;gap:12px;margin-top:8px}.arow2 .range{flex:1}
+.ablk .atin{width:auto;display:inline-block;height:38px;padding:0 10px;font-size:15px;margin:0 4px;vertical-align:middle}
+.aact .grow{line-height:2.6}
+.btn[disabled]{opacity:.4}.anew .aic{background:transparent;border:1.5px dashed rgba(255,255,255,.22)}.anew .at{color:var(--muted)}
 .tgl{width:44px;height:26px;border-radius:13px;background:rgba(255,255,255,.16);position:relative;flex:none;transition:background .25s}
 .tgl i{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:10px;background:#fff;transition:transform .3s var(--spring,ease)}
 .tgl.on{background:#5ee08a}.tgl.on i{transform:translateX(18px)}
@@ -271,7 +292,7 @@ html.vt .music,html.vt .wx,html.vt .ac,html.vt .net{transition:background .3s}
 .scrim.open{opacity:1;pointer-events:auto}
 .sheet{position:fixed;left:50%;top:50%;width:min(600px,calc(100vw - 28px));max-height:min(86vh,720px);overflow:auto;-webkit-overflow-scrolling:touch;
   transform:translate(-50%,-46%) scale(.97);opacity:0;visibility:hidden;transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .2s,visibility 0s .28s;
-  z-index:31;padding:22px;background:rgba(26,26,30,.9)}
+  z-index:31;padding:22px;background:rgba(24,23,26,.97)}
 .sheet.open{transform:translate(-50%,-50%);opacity:1;visibility:visible;transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .2s}
 .sheet h3{margin:0 0 4px;font-size:21px;padding-right:44px}
 .sheet .hint{color:var(--muted);font-size:14px;margin:0 0 6px}
@@ -803,6 +824,7 @@ async function connect(force){
       send({ type: "subscribe_events", event_type: "panel_scene_check" }).catch(() => {});
       subscribeForecast(); loadOokla(); loadTrend();
       await loadScenes();
+      loadAutoConfigs();
       setConn(true); render();
     }
     else if (m.type === "result") {
@@ -1167,6 +1189,7 @@ async function resubscribeEntities(refetch){
     try { (await send({ type: "get_states" })).forEach(st => { if (!S[st.entity_id]) S[st.entity_id] = st; }); } catch {}
   }
   subscribedIds = panelEntityIds();
+  if (refetch) loadAutoConfigs();
   if (DEMO || !ws || ws.readyState !== 1) return;
   if (entSubId) { send({ type: "unsubscribe_events", subscription: entSubId }).catch(() => {}); delete subs[entSubId]; }
   entSubId = subscribe({ type: "subscribe_entities", entity_ids: subscribedIds }, onEntities);
@@ -1270,28 +1293,330 @@ function automationList(){
   return Object.keys(S).filter(k => k.startsWith("automation.")).map(id => ({ id, st: S[id], name: autoName(S[id]) }))
     .sort((a, b) => (b.st.state === "on") - (a.st.state === "on") || a.name.localeCompare(b.name));
 }
-function autoIcon(a){ const n = a.name.toLowerCase(); return /\bac\b|air|cool/.test(n) ? "power" : /fajr|dhuhr|asr|maghrib|isha|prayer/.test(n) ? "pray" : /study/.test(n) ? "book" : /sleep|night/.test(n) ? "moon" : /light|lamp/.test(n) ? "bulb" : "sparkle"; }
-function autoSub(a){ const lt = a.st.attributes.last_triggered; return lt ? "Last ran " + ago(lt) : a.st.state === "on" ? "On" : "Off"; }
-function autoRow(a){
-  return `<div class="arow"><span class="aic">${icon(autoIcon(a), 18)}</span><span class="grow"><div class="at">${esc(a.name)}</div><div class="as">${esc(autoSub(a))}</div></span><button class="tgl${a.st.state === "on" ? " on" : ""}" data-auto="${a.id}" aria-label="Turn ${esc(a.name)} on or off"><i></i></button></div>`;
+/* =====================================================================
+   Automations manager — add, edit, turn on/off and delete automations from any device.
+   They're stored in Home Assistant, so the iPad, phone, PC and Siri all see the same ones.
+   Automations made here (ids starting "panel_") are editable when the panel can represent
+   them; anything else opens read-only, so hand-written automations are never overwritten.
+   ===================================================================== */
+const DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+const DAY_LETTER = { mon: "M", tue: "T", wed: "W", thu: "T", fri: "F", sat: "S", sun: "S" };
+let AUTO_CFG = {};                       // config id -> Home Assistant automation config
+const autoApiLog = [];                   // [method, id] of every automation config call (read by the tests)
+const demoAutos = { panel_ac_off_0730: { id: "panel_ac_off_0730", alias: "Panel · AC off at 7:30 AM", description: "Created by the wall panel",
+  triggers: [{ trigger: "time", at: "07:30:00" }], conditions: [{ condition: "not", conditions: [{ condition: "state", entity_id: "climate.panasonic_ac", state: "off" }] }],
+  actions: [{ action: "climate.set_hvac_mode", target: { entity_id: "climate.panasonic_ac" }, data: { hvac_mode: "off" } }], mode: "single" } };
+let NOTIFY_SVC = DEMO ? "mobile_app_fahads_iphone" : "";
+async function autoApi(method, id, body){
+  autoApiLog.push([method, id]);
+  if (DEMO) { if (method === "GET") return JSON.parse(JSON.stringify(demoAutos[id] || null)); if (method === "POST") demoAutos[id] = JSON.parse(JSON.stringify(body)); if (method === "DELETE") delete demoAutos[id]; return null; }
+  const r = await api(method, `/api/config/automation/config/${id}`, body);
+  return method === "GET" ? r.json() : null;
+}
+async function loadAutoConfigs(){
+  for (const a of automationList()) {
+    const id = a.st.attributes.id; if (!id || AUTO_CFG[id]) continue;
+    try { AUTO_CFG[id] = await autoApi("GET", id); } catch { AUTO_CFG[id] = null; }
+  }
+  if (!DEMO && !NOTIFY_SVC) try {
+    const sv = Object.keys(((await send({ type: "get_services" })) || {}).notify || {}).filter(k => k.startsWith("mobile_app_"));
+    NOTIFY_SVC = sv.find(k => /iphone/.test(k)) || sv[0] || "";
+  } catch {}
+  renderAutomationsCard();
+}
+const arr = v => v == null ? [] : Array.isArray(v) ? v : [v];
+const pad2 = n => String(n).padStart(2, "0");
+const hms = min => (min < 0 ? "-" : "") + `${pad2(Math.floor(Math.abs(min) / 60))}:${pad2(Math.abs(min) % 60)}:00`;
+function offMin(o){
+  if (o == null || o === "") return 0;
+  if (typeof o === "number") return Math.round(o / 60);
+  if (typeof o === "object") return (o.hours || 0) * 60 + (o.minutes || 0) + Math.round((o.seconds || 0) / 60);
+  const m = /^(-)?(\d+):(\d+)(?::(\d+))?$/.exec(String(o).trim()); return m ? (m[1] ? -1 : 1) * (+m[2] * 60 + +m[3]) : NaN;
+}
+function actToHA(a){
+  const t = entity_id => ({ entity_id });
+  switch (a.type) {
+    case "scene": return { action: "script.turn_on", target: t("script." + a.key) };
+    case "everythingOff": return { action: "script.turn_on", target: t("script.panel_everything_off") };
+    case "light": {
+      if (!a.on) return { action: "light.turn_off", target: t(a.entity) };
+      const data = {}; if (a.pct != null) data.brightness_pct = a.pct;
+      if (a.color && a.color.k) data.color_temp_kelvin = a.color.k; else if (a.color && a.color.rgb) data.rgb_color = a.color.rgb;
+      return Object.keys(data).length ? { action: "light.turn_on", target: t(a.entity), data } : { action: "light.turn_on", target: t(a.entity) };
+    }
+    case "ac": return a.on ? { action: "climate.set_temperature", target: t(CONFIG.climate), data: { temperature: a.temp, hvac_mode: a.mode || "cool" } }
+                           : { action: "climate.set_hvac_mode", target: t(CONFIG.climate), data: { hvac_mode: "off" } };
+    case "music": return { action: a.play ? "media_player.media_play" : "media_player.media_pause", target: t(mediaEntity()) };
+    case "notify": return { action: "notify." + (NOTIFY_SVC || "notify"), data: { message: a.message } };
+  }
+}
+function actFromHA(a){
+  const svc = a.action || a.service, data = a.data || {}, tgt = (a.target && a.target.entity_id) || a.entity_id || data.entity_id;
+  if (svc === "script.turn_on" && typeof tgt === "string") return tgt === "script.panel_everything_off" ? { type: "everythingOff" } : tgt.startsWith("script.panel_") ? { type: "scene", key: tgt.slice(7) } : null;
+  if (svc === "light.turn_on" && typeof tgt === "string") {
+    if (Object.keys(data).some(k => !["brightness_pct", "color_temp_kelvin", "rgb_color"].includes(k))) return null;
+    const o = { type: "light", entity: tgt, on: true }; if (data.brightness_pct != null) o.pct = data.brightness_pct;
+    if (data.color_temp_kelvin) o.color = { k: data.color_temp_kelvin }; else if (data.rgb_color) o.color = { rgb: data.rgb_color };
+    return o;
+  }
+  if (svc === "light.turn_off" && typeof tgt === "string") return { type: "light", entity: tgt, on: false };
+  if ((svc === "climate.set_hvac_mode" && data.hvac_mode === "off") || svc === "climate.turn_off") return { type: "ac", on: false };
+  if (svc === "climate.set_temperature" && data.temperature != null) return { type: "ac", on: true, temp: data.temperature, mode: data.hvac_mode || "cool" };
+  if (svc === "media_player.media_play" || svc === "media_player.media_pause") return { type: "music", play: svc === "media_player.media_play" };
+  if (typeof svc === "string" && svc.startsWith("notify.") && typeof data.message === "string") return { type: "notify", message: data.message };
+  return null;
+}
+function toHA(d){
+  const w = d.when, triggers = [], conditions = [];
+  if (w.type === "time") { triggers.push({ trigger: "time", at: w.at + ":00" }); const days = DAYS.filter(x => (w.days || DAYS).includes(x)); if (days.length < 7) conditions.push({ condition: "time", weekday: days }); }
+  else if (w.type === "sun") triggers.push(w.offsetMin ? { trigger: "sun", event: w.event, offset: hms(w.offsetMin) } : { trigger: "sun", event: w.event });
+  else if (w.type === "prayer") { const e = prayerEntity(w.prayer); triggers.push({ trigger: "time", at: w.offsetMin ? { entity_id: e, offset: hms(w.offsetMin) } : e }); }
+  else if (w.type === "device") triggers.push({ trigger: "state", entity_id: w.entity, to: w.to });
+  for (const c of d.onlyIf || []) {
+    if (c.type === "window") conditions.push({ condition: "time", after: c.after + ":00", before: c.before + ":00" });
+    else if (c.type === "state") conditions.push(c.is === "on" && c.entity.startsWith("climate.")
+      ? { condition: "not", conditions: [{ condition: "state", entity_id: c.entity, state: "off" }] } : { condition: "state", entity_id: c.entity, state: c.is });
+  }
+  return { id: d.id, alias: d.alias, description: "Created by the wall panel", triggers, conditions, actions: d.do.map(actToHA), mode: "single" };
+}
+/* Panel draft from a Home Assistant config, or null when the config uses anything the editor can't show. */
+function fromHA(cfg){
+  try {
+    if (!cfg) return null;
+    const T = arr(cfg.triggers ?? cfg.trigger), C = arr(cfg.conditions ?? cfg.condition), A = arr(cfg.actions ?? cfg.action);
+    if (T.length !== 1 || !A.length) return null;
+    const t = T[0], tk = t.trigger || t.platform; let when, days = [...DAYS];
+    if (tk === "time") {
+      const at = t.at;
+      if (typeof at === "string" && /^\d{1,2}:\d{2}(:\d{2})?$/.test(at)) when = { type: "time", at: at.split(":").slice(0, 2).map(pad2).join(":") };
+      else {
+        const ent = typeof at === "string" ? at : at && at.entity_id;
+        const pr = PRAYERS.find(n => typeof ent === "string" && new RegExp(`(^sensor\\.|_)${n.toLowerCase()}(_|$)`).test(ent));
+        if (!pr) return null; when = { type: "prayer", prayer: pr, offsetMin: offMin(at && at.offset) };
+      }
+    } else if (tk === "sun" && (t.event === "sunrise" || t.event === "sunset")) when = { type: "sun", event: t.event, offsetMin: offMin(t.offset) };
+    else if (tk === "state" && typeof t.entity_id === "string" && (t.to === "on" || t.to === "off") && t.from == null && t.for == null) when = { type: "device", entity: t.entity_id, to: t.to };
+    else return null;
+    if (when.offsetMin !== undefined && isNaN(when.offsetMin)) return null;
+    const onlyIf = [];
+    for (const c of C) {
+      const inner = arr(c.conditions);
+      if (c.condition === "time" && c.weekday && !c.after && !c.before && when.type === "time") days = DAYS.filter(x => arr(c.weekday).includes(x));
+      else if (c.condition === "time" && c.after && c.before && !c.weekday) onlyIf.push({ type: "window", after: c.after.slice(0, 5), before: c.before.slice(0, 5) });
+      else if (c.condition === "state" && typeof c.entity_id === "string" && (c.state === "on" || c.state === "off")) onlyIf.push({ type: "state", entity: c.entity_id, is: c.state });
+      else if (c.condition === "not" && inner.length === 1 && inner[0].condition === "state" && inner[0].state === "off" && typeof inner[0].entity_id === "string") onlyIf.push({ type: "state", entity: inner[0].entity_id, is: "on" });
+      else return null;
+    }
+    if (when.type === "time") when.days = days;
+    const acts = A.map(actFromHA); if (acts.includes(null)) return null;
+    return { id: cfg.id, alias: String(cfg.alias || "").replace(/^Panel\s*·\s*/, ""), when, onlyIf, do: acts };
+  } catch { return null; }
+}
+/* When it will next run (time and prayer automations); null for the others. */
+function nextRun(d, now = new Date()){
+  const w = d.when;
+  if (w.type === "time") {
+    const [h, m] = w.at.split(":").map(Number), days = w.days || DAYS;
+    for (let k = 0; k < 8; k++) { const c = new Date(now); c.setDate(now.getDate() + k); c.setHours(h, m, 0, 0);
+      if (c > now && days.includes(DAYS[(c.getDay() + 6) % 7])) return c; }
+    return null;
+  }
+  if (w.type === "prayer") {
+    const p = prayerTimes().find(x => x.name === w.prayer); if (!p) return null;
+    const c = new Date(now); c.setHours(p.at.getHours(), p.at.getMinutes() + (w.offsetMin || 0), 0, 0);
+    if (c <= now) c.setDate(c.getDate() + 1);
+    return c;
+  }
+  return null;
+}
+/* ---- words ---- */
+const entName = id => { const l = CONFIG.lights.find(x => x.id === id); return l ? l.name : id === CONFIG.climate ? "AC" : (S[id] && S[id].attributes.friendly_name) || id; };
+const offText = m => m ? ` ${m > 0 ? "+" : "−"}${Math.abs(m)} min` : "";
+function daysText(days){ const ds = DAYS.filter(x => days.includes(x)).join(); return ds === DAYS.join() ? "Every day" : ds === DAYS.slice(0, 5).join() ? "Weekdays" : ds === "sat,sun" ? "Weekends" : days.map(x => x[0].toUpperCase() + x.slice(1)).join(", "); }
+const clock12 = hm => { const [h, m] = hm.split(":").map(Number); return `${h % 12 || 12}:${pad2(m)} ${h < 12 ? "AM" : "PM"}`; };
+function whenText(w){
+  return w.type === "time" ? `${daysText(w.days || DAYS)} · ${clock12(w.at)}` : w.type === "sun" ? `At ${w.event}${offText(w.offsetMin)}`
+    : w.type === "prayer" ? `At ${w.prayer}${offText(w.offsetMin)}` : `When ${entName(w.entity)} turns ${w.to}`;
+}
+function actText(a){
+  const sc = a.type === "scene" && SCENES.find(x => scriptKey(x) === a.key);
+  return a.type === "scene" ? (sc ? sc.name : "Scene") + " scene" : a.type === "everythingOff" ? "Everything off"
+    : a.type === "light" ? `${entName(a.entity)} ${a.on ? (a.pct != null ? a.pct + "%" : "on") : "off"}`
+    : a.type === "ac" ? (a.on ? `AC ${a.temp}° ${nice(a.mode || "cool")}` : "AC off") : a.type === "music" ? (a.play ? "Play music" : "Pause music") : "Notify me";
+}
+function defaultName(d){
+  const w = d.when, first = d.do[0] ? actText(d.do[0]) : "Automation";
+  return w.type === "time" ? `${first} at ${clock12(w.at)}` : w.type === "sun" ? `${first} at ${w.event}` : w.type === "prayer" ? `${first} at ${w.prayer}` : `${first} when ${entName(w.entity)} turns ${w.to}`;
+}
+const draftOf = a => { const id = a.st.attributes.id; return id ? fromHA(AUTO_CFG[id]) : null; };
+function autoSub(a){
+  const d = draftOf(a);
+  if (d) return `${whenText(d.when)} → ${d.do.map(actText).join(", ")}`;
+  if (a.st.attributes.id && AUTO_CFG[a.st.attributes.id]) return "Made in Home Assistant";
+  const lt = a.st.attributes.last_triggered; return lt ? "Last ran " + ago(lt) : a.st.state === "on" ? "On" : "Off";
+}
+function autoIcon(a){
+  const d = draftOf(a), x = d && d.do[0];
+  if (d && d.when.type === "prayer") return "pray";
+  if (x) return x.type === "scene" ? ((SCENES.find(s => scriptKey(s) === x.key) || {}).icon || "sparkle") : x.type === "light" ? "bulb" : x.type === "music" ? "music" : x.type === "notify" ? "phone" : "power";
+  const n = a.name.toLowerCase(); return /\bac\b|air|cool/.test(n) ? "power" : /fajr|dhuhr|asr|maghrib|isha|prayer/.test(n) ? "pray" : /study/.test(n) ? "book" : /sleep|night/.test(n) ? "moon" : /light|lamp/.test(n) ? "bulb" : "sparkle";
+}
+function nextText(a){
+  const d = draftOf(a), n = d && a.st.state === "on" && nextRun(d); if (!n) return "";
+  const today = new Date(), tm = new Date(today); tm.setDate(today.getDate() + 1);
+  const day = n.toDateString() === today.toDateString() ? "Today" : n.toDateString() === tm.toDateString() ? "Tomorrow" : n.toLocaleDateString("en-US", { weekday: "short" });
+  return `${day} ${clock12(pad2(n.getHours()) + ":" + pad2(n.getMinutes()))}`;
+}
+function autoRow(a, withNext){
+  const nx = withNext && nextText(a);
+  return `<div class="arow" data-open="${a.id}"><span class="aic">${icon(autoIcon(a), 18)}</span><span class="grow"><div class="at">${esc(a.name)}</div><div class="as">${esc(autoSub(a))}</div></span>${nx ? `<span class="anext">Next<br>${esc(nx)}</span>` : ""}<button class="tgl${a.st.state === "on" ? " on" : ""}" data-auto="${a.id}" aria-label="Turn ${esc(a.name)} on or off"><i></i></button></div>`;
 }
 const NEW_AUTO_ROW = `<button class="arow anew" data-new><span class="aic">${icon("plus", 18)}</span><span class="grow"><div class="at">New automation</div><div class="as">Time, sunrise, prayer or a device</div></span></button>`;
 function renderAutomationsCard(){
   const max = isPhone() ? 2 : 3, list = automationList().slice(0, max);
-  const html = list.map(autoRow).join("") + (list.length < max ? NEW_AUTO_ROW : "");
+  const html = list.map(a => autoRow(a)).join("") + (list.length < max ? NEW_AUTO_ROW : "");
   if ($("autoList").dataset.h !== html) { $("autoList").dataset.h = html; $("autoList").innerHTML = html; }
   if (sheetMode && sheetMode.type === "autos") openAutomations();
 }
 function toggleAutomation(id){
   const st = S[id]; if (!st) return; const on = st.state === "on";
-  S[id] = { ...st, state: on ? "off" : "on" }; renderAutomationsCard();      // show it straight away
+  applyStateChange(id, { ...st, state: on ? "off" : "on" });          // show it straight away
   call("automation", on ? "turn_off" : "turn_on", { entity_id: id });
 }
+/* ---- the list ---- */
+let autoFilter = "all";
 function openAutomations(){
-  const list = automationList();
-  openSheet(`<h3>Automations</h3><p class="hint">Saved in Home Assistant, so they work the same from the iPad, phone, PC and Siri.</p>
-    <div class="sect autolist">${list.length ? list.map(autoRow).join("") : `<p class="aempty">No automations yet.</p>`}</div>`, { type: "autos" });
-  $("sheetBody").onclick = e => { const t = e.target.closest("[data-auto]"); if (t) toggleAutomation(t.dataset.auto); };
+  const all = automationList(), on = all.filter(a => a.st.state === "on").length;
+  const list = all.filter(a => autoFilter === "all" || (autoFilter === "on") === (a.st.state === "on"));
+  const chip = (k, t) => `<button class="chip${autoFilter === k ? " sel" : ""}" data-af="${k}">${t}</button>`;
+  const html = `<h3>Automations</h3><p class="hint">Saved in Home Assistant, so they work the same from the iPad, phone, PC and Siri.</p>
+    <div class="chiplist" style="margin-top:12px">${chip("all", "All " + all.length)}${chip("on", "On " + on)}${chip("off", "Off " + (all.length - on))}</div>
+    <div class="sect autolist alist">${list.map(a => autoRow(a, true)).join("")}${NEW_AUTO_ROW}</div>`;
+  if (!(sheetMode && sheetMode.type === "autos" && $("sheetBody").dataset.h === html)) { openSheet(html, { type: "autos" }); $("sheetBody").dataset.h = html; }
+}
+/* ---- the editor ---- */
+let adraft = null, aeditEnt = null, aDelArm = false, aAdding = "";
+function openAutomationEditor(entityId){
+  aeditEnt = entityId; aDelArm = false; aAdding = "";
+  const a = entityId && automationList().find(x => x.id === entityId);
+  adraft = a ? draftOf(a) : { id: "", alias: "", when: { type: "time", at: "07:00", days: [...DAYS] }, onlyIf: [], do: [] };
+  if (a && !adraft) return drawReadOnly(a);
+  adraft = JSON.parse(JSON.stringify(adraft));
+  drawAutoEditor();
+}
+function drawReadOnly(a){
+  openSheet(`<h3>${esc(a.name)}</h3><p class="hint">Made in Home Assistant — open it there to edit. You can turn it on or off, or delete it.</p>
+    <div class="sect autolist alist">${autoRow(a, true)}</div>
+    <div class="actions"><button class="btn danger" id="aDelete">${icon("trash", 18)} Delete</button><button class="btn" id="aBack">${icon("left", 18)} All automations</button></div>`, { type: "autoedit" });
+}
+function entChips(sel, attr, i){
+  const ents = [...CONFIG.lights.map(l => l.id), CONFIG.climate].filter(Boolean);
+  return `<div class="chiplist">${ents.map(e => `<button class="chip${e === sel ? " sel" : ""}" data-${attr}="${i != null ? i + "|" : ""}${e}">${esc(entName(e))}</button>`).join("")}</div>`;
+}
+const seg2 = (cur, attr, i, a, b) => `<div class="seg"><button class="${cur ? "sel" : ""}" data-${attr}="${i}|1">${a}</button><button class="${cur ? "" : "sel"}" data-${attr}="${i}|0">${b}</button></div>`;
+function drawAutoEditor(){
+  const d = adraft, w = d.when, havePrayer = prayerTimes().length === PRAYERS.length;
+  const wt = (k, ic, t) => `<button class="chip${w.type === k ? " sel" : ""}" data-wt="${k}">${icon(ic, 16)} ${t}</button>`;
+  const stepper = (val, attr, unit) => `<div class="stepper"><button data-${attr}="-">${icon("minus", 16)}</button><span>${val}${unit}</span><button data-${attr}="+">${icon("plus", 16)}</button></div>`;
+  const offVal = m => (m >= 0 ? "+" : "−") + Math.abs(m);
+  let whenBody = "";
+  if (w.type === "time") whenBody = `<div class="abig"><input type="time" class="txt atime" id="aTime" value="${w.at}"><div class="adays">${DAYS.map(x => `<button class="${w.days.includes(x) ? "sel" : ""}" data-day="${x}">${DAY_LETTER[x]}</button>`).join("")}</div></div>`;
+  if (w.type === "sun") whenBody = `<div class="abig">${seg2(w.event === "sunrise", "sun", 0, "Sunrise", "Sunset")}${stepper(offVal(w.offsetMin), "woff", " min")}</div>`;
+  if (w.type === "prayer") whenBody = `<div class="chiplist" style="margin-top:12px">${PRAYERS.map(n => `<button class="chip${w.prayer === n ? " sel" : ""}" data-pr="${n}">${n}</button>`).join("")}</div><div class="abig">${stepper(offVal(w.offsetMin), "woff", " min")}</div>`;
+  if (w.type === "device") whenBody = `<div style="margin-top:12px">${entChips(w.entity, "went")}</div><div class="abig">${seg2(w.to === "on", "wto", 0, "Turns on", "Turns off")}</div>`;
+  const conds = d.onlyIf.map((c, i) => `<div class="aact">${c.type === "window"
+      ? `<span class="grow">Between <input type="time" class="txt atin" data-cwa="${i}" value="${c.after}"> and <input type="time" class="txt atin" data-cwb="${i}" value="${c.before}"></span>`
+      : `<span class="grow">${entChips(c.entity, "cent", i)}<div style="margin-top:8px">${seg2(c.is === "on", "cis", i, "Is on", "Is off")}</div></span>`}<button class="arm" data-rmcond="${i}" aria-label="Remove">${icon("close", 16)}</button></div>`).join("");
+  const acts = d.do.map((a, i) => {
+    let body = `<b>${esc(actText(a))}</b>`;
+    if (a.type === "scene") body = `<div class="chiplist">${SCENES.map(sc => `<button class="chip${scriptKey(sc) === a.key ? " sel" : ""}" data-ascene="${i}|${scriptKey(sc)}">${esc(sc.name)}</button>`).join("")}</div>`;
+    if (a.type === "light") body = `${entChips(a.entity, "aent", i)}<div class="arow2">${seg2(a.on, "aon", i, "On", "Off")}${a.on ? `<input type="range" class="range" min="1" max="100" value="${a.pct ?? 100}" style="--p:${a.pct ?? 100}%" data-apct="${i}">` : ""}</div>${a.on ? `<div class="chiplist" style="margin-top:8px">${COLORS.map((c, ci) => `<button class="chip${a.color && (c.k ? a.color.k === c.k : a.color.rgb && a.color.rgb.join() === c.rgb.join()) ? " sel" : ""}" data-acol="${i}|${ci}">${c.n}</button>`).join("")}</div>` : ""}`;
+    if (a.type === "ac") body = `<div class="arow2">${seg2(a.on, "acon", i, "On", "Off")}${a.on ? `<div class="stepper"><button data-atemp="${i}|-">${icon("minus", 16)}</button><span>${a.temp}°</span><button data-atemp="${i}|+">${icon("plus", 16)}</button></div>` : ""}</div>${a.on ? `<div class="chiplist" style="margin-top:8px">${["cool", "dry", "fan_only", "auto"].map(m => `<button class="chip${a.mode === m ? " sel" : ""}" data-amode="${i}|${m}">${nice(m === "fan_only" ? "fan" : m)}</button>`).join("")}</div>` : ""}`;
+    if (a.type === "music") body = seg2(a.play, "aplay", i, "Play", "Pause");
+    if (a.type === "notify") body = `<input class="txt" data-amsg="${i}" value="${esc(a.message)}" placeholder="Message to send to your phone">`;
+    return `<div class="aact"><span class="aic">${icon(a.type === "scene" ? "sparkle" : a.type === "light" ? "bulb" : a.type === "music" ? "music" : a.type === "notify" ? "phone" : "power", 18)}</span><span class="grow">${a.type === "everythingOff" ? "<b>Everything off</b><small>Lights, AC and music</small>" : body}</span><button class="arm" data-rmact="${i}" aria-label="Remove">${icon("close", 16)}</button></div>`;
+  }).join("");
+  const addAct = aAdding === "act" ? `<div class="chiplist">${[["scene", "Scene"], ["light", "Light"], ["ac", "AC"], ["everythingOff", "Everything off"], ["music", "Music"], ["notify", "Notify me"]].map(([k, t]) => `<button class="chip" data-act="${k}">${t}</button>`).join("")}</div>`
+    : `<button class="aact anewact" data-addact><span class="aic">${icon("plus", 18)}</span><span class="grow">Add an action · scene, light, AC, music, notify me</span></button>`;
+  const addCond = aAdding === "cond" ? `<div class="chiplist"><button class="chip" data-newcond="state">A light or the AC is on/off</button><button class="chip" data-newcond="window">Between two times</button></div>`
+    : `<button class="chip" data-addcond>${icon("plus", 16)} Add</button>`;
+  const html = `<h3>${esc(d.alias || (d.do.length ? defaultName(d) : "New automation"))}</h3>
+    <input class="txt" id="aName" placeholder="Name (optional)" value="${esc(d.alias)}" style="margin-top:6px">
+    <div class="ablk"><div class="abh"><span class="n">1</span><b>When</b></div>
+      <div class="chiplist">${wt("time", "sun", "Time")}${wt("sun", "moon", "Sun")}${havePrayer ? wt("prayer", "pray", "Prayer") : ""}${wt("device", "bulb", "Device")}</div>${whenBody}</div>
+    <div class="ablk"><div class="abh"><span class="n">2</span><b>Only if</b><span class="h">optional</span></div>${conds}${addCond}</div>
+    <div class="ablk"><div class="abh"><span class="n">3</span><b>Do</b></div>${acts}${addAct}</div>
+    <div class="actions">${aeditEnt ? `<button class="btn danger" id="aDelete">${icon("trash", 18)} ${aDelArm ? "Tap again to delete" : "Delete"}</button><button class="btn" id="aTest">Test now</button>` : `<button class="btn" id="aBack">${icon("left", 18)} Back</button>`}<button class="btn primary" id="aSave"${d.do.length ? "" : " disabled"}>${icon("check", 18)} Save</button></div>`;
+  openSheet(html, { type: "autoedit" });
+}
+async function saveAutomation(){
+  const d = adraft; if (!d.do.length) return toast("Add at least one action");
+  const id = d.id || "panel_auto_" + Date.now().toString(36);
+  const alias = (d.alias || "").trim() || defaultName(d), cfg = toHA({ ...d, id, alias });
+  try { await autoApi("POST", id, cfg); } catch { return toast("Couldn't save — check the connection"); }
+  AUTO_CFG[id] = cfg;
+  const ent = aeditEnt || "automation." + alias.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+  applyStateChange(ent, { ...(S[ent] || { entity_id: ent, state: "on" }), attributes: { ...((S[ent] || {}).attributes || {}), id, friendly_name: alias } });
+  toast("Saved"); openAutomations();
+}
+async function deleteAutomation(){
+  if (!aDelArm) { aDelArm = true; const b = $("aDelete"); if (b) b.innerHTML = `${icon("trash", 18)} Tap again to delete`; return; }
+  const st = S[aeditEnt], id = st && st.attributes.id;
+  if (id) { try { await autoApi("DELETE", id); } catch { return toast("Couldn't delete — check the connection"); } delete AUTO_CFG[id]; }
+  applyStateChange(aeditEnt, null); toast("Deleted"); openAutomations();
+}
+function autoSheetClick(e){
+  const g = sel => e.target.closest(sel);
+  const two = el => { const v = Object.values(el.dataset)[0]; const [i, x] = v.split("|"); return [+i, x]; };
+  const t = g("[data-auto]"); if (t) return toggleAutomation(t.dataset.auto);
+  if (g("[data-new]")) return openAutomationEditor(null);
+  const op = g("[data-open]"); if (op && sheetMode.type === "autos") return openAutomationEditor(op.dataset.open);
+  const af = g("[data-af]"); if (af) { autoFilter = af.dataset.af; return openAutomations(); }
+  if (g("#aSave")) return saveAutomation();
+  if (g("#aDelete")) return deleteAutomation();
+  if (g("#aBack")) return openAutomations();
+  if (g("#aTest")) { call("automation", "trigger", { entity_id: aeditEnt, skip_condition: true }); return toast("Running it now"); }
+  if (sheetMode.type !== "autoedit" || !adraft) return;
+  const d = adraft, w = d.when; let el;
+  if ((el = g("[data-wt]"))) { const k = el.dataset.wt;
+    d.when = k === "time" ? { type: "time", at: "07:00", days: [...DAYS] } : k === "sun" ? { type: "sun", event: "sunset", offsetMin: 0 }
+      : k === "prayer" ? { type: "prayer", prayer: "Fajr", offsetMin: 0 } : { type: "device", entity: CONFIG.lights[0].id, to: "on" }; }
+  else if ((el = g("[data-day]"))) { const x = el.dataset.day; w.days = w.days.includes(x) ? (w.days.length > 1 ? w.days.filter(y => y !== x) : w.days) : DAYS.filter(y => y === x || w.days.includes(y)); }
+  else if ((el = g("[data-sun]"))) w.event = el.dataset.sun.endsWith("1") ? "sunrise" : "sunset";
+  else if ((el = g("[data-woff]"))) w.offsetMin = Math.max(-120, Math.min(120, w.offsetMin + (el.dataset.woff === "+" ? 5 : -5)));
+  else if ((el = g("[data-pr]"))) w.prayer = el.dataset.pr;
+  else if ((el = g("[data-went]"))) w.entity = el.dataset.went;
+  else if ((el = g("[data-wto]"))) w.to = el.dataset.wto.endsWith("1") ? "on" : "off";
+  else if (g("[data-addcond]")) aAdding = "cond";
+  else if ((el = g("[data-newcond]"))) { aAdding = ""; d.onlyIf.push(el.dataset.newcond === "window" ? { type: "window", after: "17:00", before: "23:00" } : { type: "state", entity: CONFIG.climate || CONFIG.lights[0].id, is: "on" }); }
+  else if ((el = g("[data-rmcond]"))) d.onlyIf.splice(+el.dataset.rmcond, 1);
+  else if ((el = g("[data-cent]"))) { const [i, x] = two(el); d.onlyIf[i].entity = x; }
+  else if ((el = g("[data-cis]"))) { const [i, x] = two(el); d.onlyIf[i].is = x === "1" ? "on" : "off"; }
+  else if (g("[data-addact]")) aAdding = "act";
+  else if ((el = g("[data-act]"))) { aAdding = ""; const k = el.dataset.act;
+    d.do.push(k === "scene" ? { type: "scene", key: SCENES.length ? scriptKey(SCENES[0]) : "panel_everything_off" } : k === "light" ? { type: "light", entity: CONFIG.lights[0].id, on: true, pct: 100, color: { k: 2700 } }
+      : k === "ac" ? { type: "ac", on: true, temp: 24, mode: "cool" } : k === "music" ? { type: "music", play: false } : k === "notify" ? { type: "notify", message: "" } : { type: "everythingOff" }); }
+  else if ((el = g("[data-rmact]"))) d.do.splice(+el.dataset.rmact, 1);
+  else if ((el = g("[data-ascene]"))) { const [i, x] = two(el); d.do[i].key = x; }
+  else if ((el = g("[data-aent]"))) { const [i, x] = two(el); d.do[i].entity = x; }
+  else if ((el = g("[data-aon]"))) { const [i, x] = two(el); d.do[i].on = x === "1"; if (!d.do[i].on) { delete d.do[i].pct; delete d.do[i].color; } else { d.do[i].pct = 100; d.do[i].color = { k: 2700 }; } }
+  else if ((el = g("[data-acol]"))) { const [i, x] = two(el), c = COLORS[+x]; d.do[i].color = c.k ? { k: c.k } : { rgb: [...c.rgb] }; }
+  else if ((el = g("[data-acon]"))) { const [i, x] = two(el); d.do[i] = x === "1" ? { type: "ac", on: true, temp: 24, mode: "cool" } : { type: "ac", on: false }; }
+  else if ((el = g("[data-atemp]"))) { const [i, x] = two(el); d.do[i].temp = Math.max(16, Math.min(30, d.do[i].temp + (x === "+" ? 1 : -1))); }
+  else if ((el = g("[data-amode]"))) { const [i, x] = two(el); d.do[i].mode = x; }
+  else if ((el = g("[data-aplay]"))) { const [i, x] = two(el); d.do[i].play = x === "1"; }
+  else return;
+  drawAutoEditor();
+}
+function autoSheetInput(e){
+  if (!sheetMode || sheetMode.type !== "autoedit" || !adraft) return;
+  const t = e.target, d = adraft;
+  if (t.id === "aName") d.alias = t.value;
+  else if (t.id === "aTime" && t.value) d.when.at = t.value;
+  else if (t.dataset.cwa) d.onlyIf[+t.dataset.cwa].after = t.value;
+  else if (t.dataset.cwb) d.onlyIf[+t.dataset.cwb].before = t.value;
+  else if (t.dataset.apct) { d.do[+t.dataset.apct].pct = +t.value; t.style.setProperty("--p", t.value + "%"); }
+  else if (t.dataset.amsg != null) d.do[+t.dataset.amsg].message = t.value;
 }
 
 /* ---- One-line summary under the greeting ---- */
@@ -2247,6 +2572,7 @@ function demoCall(domain, service, d){
       if (service === "set_fan_mode") a.fan_mode = d.fan_mode;
     } else if (domain === "automation") {
       if (service === "turn_on" || service === "turn_off") s.state = service === "turn_on" ? "on" : "off";
+      if (service === "trigger") s.attributes.last_triggered = new Date().toISOString();
     } else if (domain === "media_player") {
       if (service === "media_play_pause") { a.media_position = position(s); a.media_position_updated_at = new Date().toISOString(); s.state = s.state === "playing" ? "paused" : "playing"; }
       if (service === "media_pause") s.state = "paused";
@@ -2264,7 +2590,7 @@ function demoCall(domain, service, d){
 /* =====================================================================
    Auto-update: reload when a newer version is installed
    ===================================================================== */
-const VERSION = "2026.12.10.4";
+const VERSION = "2026.12.10.5";
 /* Home Assistant tells browsers to cache /local files for 31 days, so a plain reload can keep showing an
    old version. Check for a new version when the panel opens, when you come back to it, and every 5 min;
    if there is one, force-refresh the cached page and open it fresh. */
@@ -2309,8 +2635,11 @@ $("mMini").onclick = playPause;
 $("offIco").innerHTML = icon("power", 20); $("offAll").onclick = everythingOff;
 $("wxSpeed").onclick = e => { e.stopPropagation(); runSpeedtest(); };
 $("autosManage").onclick = e => { e.stopPropagation(); openAutomations(); };
-$("autoList").onclick = e => { const t = e.target.closest("[data-auto]"); if (t) { e.stopPropagation(); toggleAutomation(t.dataset.auto); }
-  else if (e.target.closest("[data-new]")) { e.stopPropagation(); openAutomations(); } };
+$("autoList").onclick = e => { e.stopPropagation(); const t = e.target.closest("[data-auto]"); if (t) return toggleAutomation(t.dataset.auto);
+  if (e.target.closest("[data-new]")) return openAutomationEditor(null);
+  const op = e.target.closest("[data-open]"); if (op) openAutomationEditor(op.dataset.open); };
+$("sheetBody").addEventListener("click", e => { if (sheetMode && (sheetMode.type === "autos" || sheetMode.type === "autoedit")) autoSheetClick(e); });
+$("sheetBody").addEventListener("input", autoSheetInput);
 bindBar($("vol"), "vol", p => { const v = Math.round(p * 100) / 100; mOpt((st, at) => at.volume_level = v); mcall("volume_set", { volume_level: v }); }, $("volFill"));
 bindBar($("prog"), "prog", p => { const s = S[mediaEntity()]; if (s && s.attributes.media_duration) { const v = Math.round(p * s.attributes.media_duration); mOpt((st, at) => { at.media_position = v; at.media_position_updated_at = new Date().toISOString(); }); mcall("media_seek", { seek_position: v }); LY.cur = -1; setTimeout(scheduleLyrics, 50); } }, $("progFill"));
 window.addEventListener("resize", () => buildScenes());
@@ -2322,7 +2651,7 @@ if (DEMO) {
   S = demoStates();
   const conds = ["partlycloudy", "partlycloudy", "rainy", "cloudy", "clear-night", "clear-night", "clear-night", "clear-night", "clear-night", "clear-night", "clear-night", "sunny", "sunny", "sunny", "partlycloudy", "partlycloudy"], h0 = new Date(); h0.setMinutes(0, 0, 0);
   forecast = conds.map((c, i) => ({ datetime: new Date(+h0 + (i + 1) * 3600000).toISOString(), condition: c, temperature: 30 - Math.min(i, 8) * .8 + Math.max(0, i - 10) * 1.2, precipitation_probability: c === "rainy" ? 60 : 5 }));
-  loadScenes(); setConn(true); render(); loadTrend();
+  loadScenes(); setConn(true); render(); loadTrend(); loadAutoConfigs();
 }
 else {
   SCENES = store.get("scenesCache", null) || JSON.parse(JSON.stringify(DEFAULT_SCENES)); buildScenes();
@@ -2331,7 +2660,8 @@ else {
   connect();
 }
 /* Test hook: the Playwright tests in tests/ wait for this, and get a handle on internals in demo mode only. */
-if (DEMO) window.__panel = { get S(){ return S; }, set S(v){ S = v; }, render, applyStateChange, panelEntityIds, resubscribeEntities, renderLog, get subscribedIds(){ return subscribedIds; }, nextPrayer, prayerTimes, lightColor, glowGradient, rubberBand, get glowSwaps(){ return glowSwaps; } };
+if (DEMO) window.__adraft = () => adraft;
+if (DEMO) window.__panel = { get S(){ return S; }, set S(v){ S = v; }, render, applyStateChange, panelEntityIds, resubscribeEntities, renderLog, get subscribedIds(){ return subscribedIds; }, nextPrayer, prayerTimes, lightColor, glowGradient, rubberBand, toHA, fromHA, nextRun, demoAutos, autoApiLog, get climate(){ return CONFIG.climate; }, get glowSwaps(){ return glowSwaps; } };
 window.__panelReady = true;
 </script>
 </body>
