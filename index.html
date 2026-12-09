@@ -1456,18 +1456,20 @@ function buildLights(){
       if (touchy && !sliding && !long && Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy) * 1.2) { clearTimeout(timer); timer = null; sliding = true; el.classList.remove("press"); el.classList.add("dragging"); drag.add(l.id); }
       else if (!sliding && timer && (Math.abs(dy) > 10 || (!touchy && Math.hypot(dx, dy) > 10))) { clearTimeout(timer); timer = null; el.classList.remove("press"); }
       if (sliding) {
-        pct = Math.max(1, Math.min(100, Math.round(startPct + dx / el.clientWidth * 130)));
+        const raw = startPct + dx / el.clientWidth * 130, bar = el.querySelector(".bar");
+        pct = Math.max(1, Math.min(100, Math.round(raw)));
+        stretch(bar, raw > 100 ? (raw - 100) / 130 * el.clientWidth : raw < 1 ? (raw - 1) / 130 * el.clientWidth : 0, bar.clientWidth);
         el.querySelector(".bar i").style.width = pct + "%"; el.querySelector(".ls").innerHTML = `<b>${pct}%</b>`;
         el.classList.add("on");
       }
     });
     const up = () => {
       el.classList.remove("press");
-      if (sliding) { sliding = false; el.classList.remove("dragging"); drag.delete(l.id); call("light", "turn_on", { entity_id: l.id, brightness_pct: pct }); return; }
+      if (sliding) { sliding = false; springBack(el.querySelector(".bar")); el.classList.remove("dragging"); drag.delete(l.id); call("light", "turn_on", { entity_id: l.id, brightness_pct: pct }); return; }
       if (timer) { clearTimeout(timer); timer = null; if (!long) toggleLight(l.id); }
     };
     el.addEventListener("pointerup", up);
-    el.addEventListener("pointercancel", () => { clearTimeout(timer); timer = null; sliding = false; drag.delete(l.id); el.classList.remove("press", "dragging"); renderLights(); });
+    el.addEventListener("pointercancel", () => { clearTimeout(timer); timer = null; sliding = false; springBack(el.querySelector(".bar")); drag.delete(l.id); el.classList.remove("press", "dragging"); renderLights(); });
     el.addEventListener("contextmenu", e => e.preventDefault());
     wrap.appendChild(el);
   });
@@ -1836,8 +1838,36 @@ function renderProgress(){
   $("progFill").style.width = dur ? (p / dur * 100).toFixed(2) + "%" : "0";
   $("tPos").textContent = mmss(p); $("tDur").textContent = dur ? "-" + mmss(dur - p) : "0:00";
 }
+/* ---- Apple-style rubber band: pulling a slider past its end stretches it a little, with
+   growing resistance, and it springs back on release. Transforms only, so it's cheap. ---- */
+function rubberBand(over, dim, c = 0.55){ const o = Math.abs(over), v = (1 - 1 / (o * c / dim + 1)) * dim; return over < 0 ? -v : v; }
+const reduceMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+function stretch(target, over, width){
+  if (!over || reduceMotion()) { target.style.transform = ""; return; }
+  const k = rubberBand(Math.abs(over), width * 0.08) / width;           // at most ~8% longer
+  target.style.transformOrigin = over > 0 ? "left center" : "right center";
+  target.style.transform = `scaleX(${(1 + k).toFixed(4)}) scaleY(${(1 - k * 0.6).toFixed(4)})`;
+}
+function springBack(target){
+  if (!target.style.transform) return;
+  target.style.transition = "transform .45s cubic-bezier(.2,.9,.3,1.25)"; target.style.transform = "";
+  setTimeout(() => { target.style.transition = ""; }, 470);
+}
+function attachBounce(el, target = el){
+  let active = false;
+  el.addEventListener("pointerdown", () => { active = true; target.style.transition = "none"; });
+  el.addEventListener("pointermove", e => {
+    if (!active) return; const r = el.getBoundingClientRect();
+    stretch(target, e.clientX > r.right ? e.clientX - r.right : e.clientX < r.left ? e.clientX - r.left : 0, r.width);
+  });
+  const end = () => { if (active) { active = false; springBack(target); } };
+  ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => el.addEventListener(ev, end));
+}
+// sliders inside sheets are created on the fly: give each one the bounce the first time it's touched
+document.addEventListener("pointerdown", e => { const r = e.target.closest && e.target.closest(".range"); if (r && !r.dataset.bounce) { r.dataset.bounce = "1"; attachBounce(r); } }, true);
 const drag = new Set();
 function bindBar(el, key, onDone, fill){
+  attachBounce(el);
   let pct = 0;
   const at = e => { const r = el.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); };
   el.addEventListener("pointerdown", e => { el.setPointerCapture(e.pointerId); drag.add(key); pct = at(e); fill.style.width = pct * 100 + "%"; });
@@ -2234,7 +2264,7 @@ function demoCall(domain, service, d){
 /* =====================================================================
    Auto-update: reload when a newer version is installed
    ===================================================================== */
-const VERSION = "2026.12.10.3";
+const VERSION = "2026.12.10.4";
 /* Home Assistant tells browsers to cache /local files for 31 days, so a plain reload can keep showing an
    old version. Check for a new version when the panel opens, when you come back to it, and every 5 min;
    if there is one, force-refresh the cached page and open it fresh. */
@@ -2301,7 +2331,7 @@ else {
   connect();
 }
 /* Test hook: the Playwright tests in tests/ wait for this, and get a handle on internals in demo mode only. */
-if (DEMO) window.__panel = { get S(){ return S; }, set S(v){ S = v; }, render, applyStateChange, panelEntityIds, resubscribeEntities, renderLog, get subscribedIds(){ return subscribedIds; }, nextPrayer, prayerTimes, lightColor, glowGradient, get glowSwaps(){ return glowSwaps; } };
+if (DEMO) window.__panel = { get S(){ return S; }, set S(v){ S = v; }, render, applyStateChange, panelEntityIds, resubscribeEntities, renderLog, get subscribedIds(){ return subscribedIds; }, nextPrayer, prayerTimes, lightColor, glowGradient, rubberBand, get glowSwaps(){ return glowSwaps; } };
 window.__panelReady = true;
 </script>
 </body>
