@@ -8,7 +8,7 @@ flt = sys.argv[1] if len(sys.argv) > 1 else ""
 with sync_playwright() as pw:
     for f in sorted(here.glob("test_*.py")):
         spec = importlib.util.spec_from_file_location(f.stem, f); mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
-        for name in [n for n in dir(mod) if n.startswith("test_") and flt in n]:
+        for name in [n for n in dir(mod) if n.startswith("test_") and (flt in n or flt in f.stem)]:
             try: getattr(mod, name)(pw)
             except Exception as e: helpers.check(f"{f.stem}.{name}", False, "exception: " + "".join(traceback.format_exception_only(type(e), e)).strip()[:400])
 fails = [r for r in helpers.RESULTS if not r[1]]

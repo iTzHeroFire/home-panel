@@ -743,11 +743,11 @@ async function connect(force){
     }
     else if (m.type === "auth_invalid") { ws.onclose = null; ws.close(); connect(true); }
     else if (m.type === "auth_ok") {
-      retry = 0; offlineSince = 0; msgId = 1; pending = {}; subs = {};
+      retry = 0; offlineSince = 0; msgId = 1; pending = {}; subs = {}; entSubId = null;
       const states = await send({ type: "get_states" });
       S = {}; states.forEach(s => S[s.entity_id] = s);
       pickClimate(); setConn(true); render(); saveStateCache(true);
-      await send({ type: "subscribe_events", event_type: "state_changed" });
+      resubscribeEntities();          // live updates only for the entities the panel shows
       send({ type: "subscribe_events", event_type: "panel_scene_check" }).catch(() => {});
       subscribeForecast(); loadOokla(); loadTrend();
       await loadScenes();
@@ -763,13 +763,6 @@ async function connect(force){
       if (f) { setCheck(n, "bad"); toast(`${n}: ${f} still isn't right after retrying`); }
       else { const was = checks[n]; setCheck(n, "ok"); if (was === "checking") toast(`${n} ✓ every light and the AC confirmed`); }
     }
-    else if (m.type === "event" && m.event && m.event.event_type === "state_changed") {
-      const d = m.event.data;
-      if (d.new_state) S[d.entity_id] = d.new_state; else delete S[d.entity_id];
-      if (d.new_state && d.new_state.state === "on" && (CONFIG.motionSensor ? d.entity_id === CONFIG.motionSensor
-          : d.entity_id.startsWith("binary_sensor.") && /occupancy|presence|motion/.test(d.new_state.attributes.device_class || ""))) wake();
-      scheduleRender();
-    }
   };
   ws.onclose = () => { setConn(false, "Offline"); scheduleReconnect(); };
 }
@@ -777,6 +770,7 @@ function subscribe(msg, cb){
   if (!ws || ws.readyState !== 1) return;
   const id = msgId++; subs[id] = cb; pending[id] = { res(){}, rej(){ delete subs[id]; } };
   ws.send(JSON.stringify({ id, ...msg }));
+  return id;
 }
 function weatherEntity(){ return CONFIG.weather === "auto" ? Object.keys(S).find(k => k.startsWith("weather.")) : CONFIG.weather; }
 function subscribeForecast(){
@@ -1071,6 +1065,7 @@ async function api(method, path, body){
   const token = await getToken();
   const r = await fetch(ORIGIN + path, { method, headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
   if (!r.ok) throw new Error(path + " " + r.status);
+  if (method !== "GET" && /\/api\/config\/(automation|script)\/config\//.test(path)) refetchEntitiesSoon();
   return r;
 }
 const AUTO_OFF = "07:30";
@@ -1136,6 +1131,75 @@ async function syncScripts(force){
    Rendering
    ===================================================================== */
 let renderQueued = false;
+/* ---- Live updates: listen only to the entities the panel shows (subscribe_entities sends
+   compact diffs for just those), and redraw only the cards that show the entity that changed. ---- */
+let entSubId = null, subscribedIds = [];
+function panelEntityIds(){
+  return Object.keys(S).filter(id => /^(light|climate|media_player|weather|script|automation)\./.test(id)
+    || (id.startsWith("sensor.") && /speedtest|prayer|fajr|dhuhr|asr|maghrib|isha/.test(id))
+    || (id.startsWith("binary_sensor.") && /occupancy|presence|motion/.test((S[id].attributes || {}).device_class || ""))
+    || id === CONFIG.motionSensor);
+}
+async function resubscribeEntities(refetch){
+  if (refetch && !DEMO && ws && ws.readyState === 1) {          // pick up entities created since we connected
+    try { (await send({ type: "get_states" })).forEach(st => { if (!S[st.entity_id]) S[st.entity_id] = st; }); } catch {}
+  }
+  subscribedIds = panelEntityIds();
+  if (DEMO || !ws || ws.readyState !== 1) return;
+  if (entSubId) { send({ type: "unsubscribe_events", subscription: entSubId }).catch(() => {}); delete subs[entSubId]; }
+  entSubId = subscribe({ type: "subscribe_entities", entity_ids: subscribedIds }, onEntities);
+}
+let refetchT = null;
+function refetchEntitiesSoon(){ clearTimeout(refetchT); refetchT = setTimeout(() => resubscribeEntities(true), 1500); }
+const tsISO = t => t == null ? undefined : new Date(t * 1000).toISOString();
+function onEntities(ev){
+  for (const id in ev.a || {}) {                                   // full states (first message, and new entities)
+    const c = ev.a[id];
+    applyStateChange(id, { entity_id: id, state: c.s, attributes: c.a || {}, last_changed: tsISO(c.lc), last_updated: tsISO(c.lu != null ? c.lu : c.lc), context: c.c });
+  }
+  for (const id in ev.c || {}) {                                   // diffs: "+" adds/changes, "-" removes attributes
+    const old = S[id]; if (!old) continue;
+    const d = ev.c[id], ns = { ...old, attributes: { ...old.attributes } }, add = d["+"];
+    if (add) {
+      if ("s" in add) ns.state = add.s;
+      if (add.a) Object.assign(ns.attributes, add.a);
+      if (add.lc != null) ns.last_changed = ns.last_updated = tsISO(add.lc);
+      if (add.lu != null) ns.last_updated = tsISO(add.lu);
+      if (add.c) ns.context = add.c;
+    }
+    if (d["-"] && d["-"].a) d["-"].a.forEach(k => delete ns.attributes[k]);
+    applyStateChange(id, ns);
+  }
+  (ev.r || []).forEach(id => applyStateChange(id, null));
+}
+function applyStateChange(id, ns){
+  if (ns) S[id] = ns; else delete S[id];
+  if (ns && ns.state === "on" && (CONFIG.motionSensor ? id === CONFIG.motionSensor
+      : id.startsWith("binary_sensor.") && /occupancy|presence|motion/.test((ns.attributes || {}).device_class || ""))) wake();
+  renderFor(id);
+}
+/* Which cards show which entities. Renderers are named so later features can add their own entries. */
+const RENDER_MAP = [
+  [id => id.startsWith("light."), ["renderLights", "renderRoom", "renderSummary", "renderSceneActive", "renderIdleSummary"]],
+  [id => id.startsWith("climate."), ["renderAC", "renderSummary", "renderSceneActive", "renderIdleSummary"]],
+  [id => id.startsWith("media_player."), ["renderMusic", "renderIdleSummary"]],
+  [id => id.startsWith("weather."), ["renderWeather"]],
+  [id => id.startsWith("sensor.") && id.includes("speedtest"), ["renderNet"]],
+  [id => id.startsWith("script."), ["renderSceneActive"]],
+  [id => id.startsWith("automation."), ["renderAutoOff"]],
+];
+const renderLog = [];          // renderer names, in the order they ran (read by the tests)
+const dirty = new Set(); let dirtyQueued = false;
+function renderFor(id){
+  for (const [match, fns] of RENDER_MAP) if (match(id)) fns.forEach(f => dirty.add(f));
+  if (dirty.size && !dirtyQueued) { dirtyQueued = true; requestAnimationFrame(flushRenders); }
+}
+function flushRenders(){
+  dirtyQueued = false; const fns = [...dirty]; dirty.clear();
+  for (const f of fns) if (typeof window[f] === "function") { window[f](); renderLog.push(f); }
+  if (renderLog.length > 500) renderLog.splice(0, 250);
+  saveStateCache();
+}
 function scheduleRender(){ if (!renderQueued) { renderQueued = true; requestAnimationFrame(() => { renderQueued = false; render(); }); } }
 /* Remember the last known states so the panel shows them instantly when opened,
    then updates the moment Home Assistant answers. */
@@ -2010,7 +2074,7 @@ function tick(){
   const h = d.getHours(), g = h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : h < 21 ? "Good evening" : "Good night";
   const greet = CONFIG.name ? `${g}, ${CONFIG.name}` : g;
   if ($("greet").textContent !== greet) { $("greet").textContent = greet; $("iGreet").textContent = greet; }
-  renderProgress();
+  if (!document.hidden && !$("idle").classList.contains("show")) renderProgress();
   if (CONFIG.idleSeconds && !editing && !sheetMode && !$("idle").classList.contains("show") && Date.now() - lastTouch > CONFIG.idleSeconds * 1000) sleep();
 }
 function renderIdleSummary(){
@@ -2153,7 +2217,7 @@ else {
   connect();
 }
 /* Test hook: the Playwright tests in tests/ wait for this, and get a handle on internals in demo mode only. */
-if (DEMO) window.__panel = { get S(){ return S; }, set S(v){ S = v; }, render };
+if (DEMO) window.__panel = { get S(){ return S; }, set S(v){ S = v; }, render, applyStateChange, panelEntityIds, resubscribeEntities, renderLog, get subscribedIds(){ return subscribedIds; } };
 window.__panelReady = true;
 </script>
 </body>
