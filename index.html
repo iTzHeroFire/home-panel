@@ -2152,6 +2152,9 @@ else {
   if (Object.keys(S).length) { pickClimate(); render(); }     // last known states, instantly
   connect();
 }
+/* Test hook: the Playwright tests in tests/ wait for this, and get a handle on internals in demo mode only. */
+if (DEMO) window.__panel = { get S(){ return S; }, set S(v){ S = v; }, render };
+window.__panelReady = true;
 </script>
 </body>
 </html>
