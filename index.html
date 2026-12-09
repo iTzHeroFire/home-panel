@@ -103,7 +103,7 @@ header{grid-area:head;display:flex;align-items:flex-end;justify-content:space-be
 .side{grid-area:music;display:flex;flex-direction:column;gap:14px;min-height:0}
 .music{border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:12px;flex:0 0 auto;position:relative;overflow:hidden;min-height:0}
 .music>*{position:relative;z-index:1}
-.music .artbg{position:absolute;inset:-30px;z-index:0;background:center/cover no-repeat;filter:blur(40px) saturate(150%);opacity:0;transition:opacity .5s}
+.music .artbg{position:absolute;inset:-30px;z-index:0;background:center/cover no-repeat;filter:blur(40px) saturate(150%);opacity:0;transition:opacity .5s;will-change:transform}
 .music.big .artbg{opacity:.42}
 .mini{display:none;width:40px;height:40px;border-radius:20px;place-items:center;background:var(--accent);color:var(--accent-ink);flex:none}
 .music.slim .mini{display:grid}
@@ -117,6 +117,8 @@ header{grid-area:head;display:flex;align-items:flex-end;justify-content:space-be
 .music.big .mtitle{font-size:21px}
 .music.big .martist{font-size:15px}
 .music,.wx,.ac,.net{transition:flex .35s cubic-bezier(.2,.8,.2,1),background .3s}
+/* With view transitions the morph is already animated: skip the hidden second (flex) animation underneath, it re-laid-out and re-blurred every frame on the iPad */
+html.vt .music,html.vt .wx,html.vt .ac,html.vt .net{transition:background .3s}
 .tapcard{cursor:pointer}
 .mtop{display:flex;gap:12px;align-items:center;min-width:0}
 .mtop .minfo{min-width:0;flex:1}
@@ -321,7 +323,7 @@ button:active{transform:scale(.94);transition-duration:.08s}
 .lyp{flex:1 1 0;min-height:90px;padding:12px 16px;border-radius:22px;display:none;overflow:hidden;position:relative;cursor:pointer}
 .lyp.show{display:flex;flex-direction:column}
 .lywin{flex:1;min-height:0;overflow:hidden;position:relative;-webkit-mask-image:linear-gradient(transparent,#000 18%,#000 80%,transparent);mask-image:linear-gradient(transparent,#000 18%,#000 80%,transparent)}
-.lylist{transition:transform .55s var(--ease)}
+.lylist{transition:transform .55s var(--ease);will-change:transform}  /* own GPU layer: scrolling/highlights don't repaint the glass card */
 .lyl{line-height:22px;padding:1px 0;font-size:14px;font-weight:700;letter-spacing:-.1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:rgba(245,245,247,.3);transition:color .4s}
 .lyl.cur{color:var(--text)}
 .lyl .w{transition:color .25s}
@@ -1950,6 +1952,7 @@ function openSettings(){
    Tap a widget to enlarge it (the others in its column shrink)
    ===================================================================== */
 let focus = "";
+if (document.startViewTransition) document.documentElement.classList.add("vt");
 const vt = fn => (document.startViewTransition && !matchMedia("(prefers-reduced-motion:reduce)").matches) ? document.startViewTransition(fn) : fn();
 function setFocus(f){
   vt(() => {
@@ -2085,7 +2088,7 @@ function demoCall(domain, service, d){
 /* =====================================================================
    Auto-update: reload when a newer version is installed
    ===================================================================== */
-const VERSION = "2026.11.23.3";
+const VERSION = "2026.12.09.1";
 /* Home Assistant tells browsers to cache /local files for 31 days, so a plain reload can keep showing an
    old version. Check for a new version when the panel opens, when you come back to it, and every 5 min;
    if there is one, force-refresh the cached page and open it fresh. */
