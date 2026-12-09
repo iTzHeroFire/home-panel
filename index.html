@@ -1186,13 +1186,21 @@ function panelEntityIds(){
 }
 async function resubscribeEntities(refetch){
   if (refetch && !DEMO && ws && ws.readyState === 1) {          // pick up entities created since we connected
-    try { (await send({ type: "get_states" })).forEach(st => { if (!S[st.entity_id]) S[st.entity_id] = st; }); } catch {}
+    try { mergeStates(await send({ type: "get_states" })); } catch {}
   }
   subscribedIds = panelEntityIds();
   if (refetch) loadAutoConfigs();
   if (DEMO || !ws || ws.readyState !== 1) return;
   if (entSubId) { send({ type: "unsubscribe_events", subscription: entSubId }).catch(() => {}); delete subs[entSubId]; }
   entSubId = subscribe({ type: "subscribe_entities", entity_ids: subscribedIds }, onEntities);
+}
+/* Add entities created since we connected, and drop automations Home Assistant doesn't have
+   (e.g. a new automation whose entity id the panel guessed before HA named it). */
+function mergeStates(states){
+  const live = new Set(states.map(st => st.entity_id));
+  for (const id of Object.keys(S)) if (id.startsWith("automation.") && !live.has(id)) delete S[id];
+  states.forEach(st => { if (!S[st.entity_id]) S[st.entity_id] = st; });
+  renderAutomationsCard();
 }
 let refetchT = null;
 function refetchEntitiesSoon(){ clearTimeout(refetchT); refetchT = setTimeout(() => resubscribeEntities(true), 1500); }
@@ -2590,7 +2598,7 @@ function demoCall(domain, service, d){
 /* =====================================================================
    Auto-update: reload when a newer version is installed
    ===================================================================== */
-const VERSION = "2026.12.10.5";
+const VERSION = "2026.12.10.6";
 /* Home Assistant tells browsers to cache /local files for 31 days, so a plain reload can keep showing an
    old version. Check for a new version when the panel opens, when you come back to it, and every 5 min;
    if there is one, force-refresh the cached page and open it fresh. */
@@ -2661,7 +2669,7 @@ else {
 }
 /* Test hook: the Playwright tests in tests/ wait for this, and get a handle on internals in demo mode only. */
 if (DEMO) window.__adraft = () => adraft;
-if (DEMO) window.__panel = { get S(){ return S; }, set S(v){ S = v; }, render, applyStateChange, panelEntityIds, resubscribeEntities, renderLog, get subscribedIds(){ return subscribedIds; }, nextPrayer, prayerTimes, lightColor, glowGradient, rubberBand, toHA, fromHA, nextRun, demoAutos, autoApiLog, get climate(){ return CONFIG.climate; }, get glowSwaps(){ return glowSwaps; } };
+if (DEMO) window.__panel = { get S(){ return S; }, set S(v){ S = v; }, render, applyStateChange, panelEntityIds, resubscribeEntities, renderLog, get subscribedIds(){ return subscribedIds; }, nextPrayer, prayerTimes, lightColor, glowGradient, rubberBand, mergeStates, toHA, fromHA, nextRun, demoAutos, autoApiLog, get climate(){ return CONFIG.climate; }, get glowSwaps(){ return glowSwaps; } };
 window.__panelReady = true;
 </script>
 </body>

@@ -37,3 +37,14 @@ def test_entity_list(pw):
     pg.evaluate("__panel.S['automation.new_one'] = {entity_id:'automation.new_one', state:'on', attributes:{}}; __panel.resubscribeEntities()")
     check("entities: resubscribe picks up new automation", "automation.new_one" in pg.evaluate("__panel.subscribedIds"))
     b.close()
+
+def test_refetch_drops_stale_automations(pw):
+    b, pg = open_panel(pw)
+    r = pg.evaluate("""() => { __panel.S['automation.guessed_name'] = {entity_id:'automation.guessed_name', state:'on', attributes:{id:'panel_auto_x', friendly_name:'X'}};
+        const live = Object.values(__panel.S).filter(s => s.entity_id !== 'automation.guessed_name');
+        live.push({entity_id:'automation.real_name', state:'on', attributes:{id:'panel_auto_x', friendly_name:'X'}});
+        __panel.mergeStates(live); return [!!__panel.S['automation.guessed_name'], !!__panel.S['automation.real_name'], !!__panel.S['light.bedroom_desk']]; }""")
+    check("refetch: a guessed automation id that HA doesn't have is dropped", r[0] is False, r)
+    check("refetch: the real automation is added", r[1] is True, r)
+    check("refetch: other entities are kept", r[2] is True, r)
+    b.close()
