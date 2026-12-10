@@ -1987,7 +1987,7 @@ function renderAC(){
   if ($("tBig").innerHTML !== tTxt) { const up = t > ($("tBig").dataset.v ?? t); $("tBig").innerHTML = tTxt; $("tBig").dataset.v = t;
     $("tBig").style.setProperty("--dy", up ? "10px" : "-10px"); $("tBig").classList.remove("tick"); void $("tBig").offsetWidth; $("tBig").classList.add("tick"); }
   drawArc(t == null ? 0 : (t - minT) / (maxT - minT), minT, maxT);
-  const room = a.current_temperature ? `Room ${Math.round(a.current_temperature)}°` : "";
+  const ct = Number(a.current_temperature), room = ct > 5 && ct < 45 ? `Room ${Math.round(ct)}°` : "";   // the AC add-on sometimes reports nonsense (0, 61)
   $("tSub").textContent = [room, off ? "Off" : MODE_LABEL[s.state] || nice(s.state)].filter(Boolean).join(" · ");
   renderChips($("modes"), (a.hvac_modes || []).filter(m => m !== "off"), s.state, m => call("climate", "set_hvac_mode", { entity_id: CONFIG.climate, hvac_mode: m }), MODE_LABEL);
   $("fanRow").hidden = !a.fan_modes;
@@ -2003,7 +2003,7 @@ async function loadTrend(){
     try {
       const r = await send({ type: "history/history_during_period", start_time: new Date(Date.now() - 864e5).toISOString(),
         entity_ids: [CONFIG.climate], minimal_response: false, no_attributes: false, significant_changes_only: false });
-      pts = (r[CONFIG.climate] || []).map(x => x.a && x.a.current_temperature).filter(v => typeof v === "number");
+      pts = (r[CONFIG.climate] || []).map(x => x.a && x.a.current_temperature).filter(v => typeof v === "number" && v > 5 && v < 45);
     } catch {}
   }
   if (pts.length < 2) { $("trend").innerHTML = ""; return; }
@@ -2602,7 +2602,7 @@ function demoCall(domain, service, d){
 /* =====================================================================
    Auto-update: reload when a newer version is installed
    ===================================================================== */
-const VERSION = "2026.12.10.7";
+const VERSION = "2026.12.10.8";
 /* Home Assistant tells browsers to cache /local files for 31 days, so a plain reload can keep showing an
    old version. Check for a new version when the panel opens, when you come back to it, and every 5 min;
    if there is one, force-refresh the cached page and open it fresh. */

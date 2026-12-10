@@ -129,3 +129,13 @@ def test_focus_cards_no_errors(pw):
         pg.evaluate("setFocus('')"); pg.wait_for_timeout(600)
         check(f"focus {w}: expanding every card raises no error", not errs, errs[:2])
         b.close()
+
+def test_room_temp_sanity(pw):
+    b, pg = open_panel(pw)
+    pg.evaluate("""() => { const id = __panel.climate; const s = __panel.S[id]; __panel.applyStateChange(id, {...s, attributes: {...s.attributes, current_temperature: 61}}); }""")
+    pg.wait_for_timeout(300)
+    check("AC: impossible room temperature (61°) is hidden", "61" not in pg.inner_text("#tSub"), pg.inner_text("#tSub"))
+    pg.evaluate("""() => { const id = __panel.climate; const s = __panel.S[id]; __panel.applyStateChange(id, {...s, attributes: {...s.attributes, current_temperature: 26}}); }""")
+    pg.wait_for_timeout(300)
+    check("AC: normal room temperature still shown", "Room 26°" in pg.inner_text("#tSub"), pg.inner_text("#tSub"))
+    b.close()
