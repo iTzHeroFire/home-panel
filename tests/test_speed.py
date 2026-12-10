@@ -48,3 +48,12 @@ def test_refetch_drops_stale_automations(pw):
     check("refetch: the real automation is added", r[1] is True, r)
     check("refetch: other entities are kept", r[2] is True, r)
     b.close()
+
+def test_real_update_clears_pending_tap(pw):
+    b, pg = open_panel(pw)
+    r = pg.evaluate("""() => { const id = 'light.bedroom_tapo_l930_ceiling';
+        __panel.S[id] = {...__panel.S[id], state: 'on', _opt: true};                      // what a tap does before HA answers
+        __panel.onEntities({c: {[id]: {'+': {s: 'on', lc: Date.now() / 1000}}}});           // HA confirms it's on
+        return [__panel.S[id].state, '_opt' in __panel.S[id]]; }""")
+    check("lights: HA's confirmation clears the pending tap", r == ["on", False], r)
+    b.close()

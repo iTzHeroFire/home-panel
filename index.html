@@ -336,7 +336,10 @@ html.vt .music,html.vt .wx,html.vt .ac,html.vt .net{transition:background .3s}
 .dev .grow{flex:1;font-weight:600}
 
 /* ---------- Idle ---------- */
-.idle{position:fixed;inset:0;z-index:50;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity 1.2s}
+.idle{position:fixed;inset:0;z-index:50;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .6s ease;will-change:opacity}
+.idle.show{transition:opacity 1.8s cubic-bezier(.4,0,.2,1)}
+.idle .ic,.idle .id,.idle .ipray,.idle .iprays{transition:transform 1.8s cubic-bezier(.2,.8,.2,1)}
+.idle:not(.show) .ic,.idle:not(.show) .id,.idle:not(.show) .ipray,.idle:not(.show) .iprays{transform:translateY(10px)}
 .idle.show{opacity:1;pointer-events:auto}
 .idle .ig{font-size:26px;font-weight:500;color:rgba(255,255,255,.5);margin-bottom:10px}
 .idle .ic{font-size:150px;font-weight:100;letter-spacing:-6px;color:rgba(255,255,255,.82);font-variant-numeric:tabular-nums;line-height:1}
@@ -1213,6 +1216,7 @@ function onEntities(ev){
   for (const id in ev.c || {}) {                                   // diffs: "+" adds/changes, "-" removes attributes
     const old = S[id]; if (!old) continue;
     const d = ev.c[id], ns = { ...old, attributes: { ...old.attributes } }, add = d["+"];
+    delete ns._opt;                                                 // a real update replaces what a tap showed optimistically
     if (add) {
       if ("s" in add) ns.state = add.s;
       if (add.a) Object.assign(ns.attributes, add.a);
@@ -2598,7 +2602,7 @@ function demoCall(domain, service, d){
 /* =====================================================================
    Auto-update: reload when a newer version is installed
    ===================================================================== */
-const VERSION = "2026.12.10.6";
+const VERSION = "2026.12.10.7";
 /* Home Assistant tells browsers to cache /local files for 31 days, so a plain reload can keep showing an
    old version. Check for a new version when the panel opens, when you come back to it, and every 5 min;
    if there is one, force-refresh the cached page and open it fresh. */
@@ -2669,7 +2673,7 @@ else {
 }
 /* Test hook: the Playwright tests in tests/ wait for this, and get a handle on internals in demo mode only. */
 if (DEMO) window.__adraft = () => adraft;
-if (DEMO) window.__panel = { get S(){ return S; }, set S(v){ S = v; }, render, applyStateChange, panelEntityIds, resubscribeEntities, renderLog, get subscribedIds(){ return subscribedIds; }, nextPrayer, prayerTimes, lightColor, glowGradient, rubberBand, mergeStates, toHA, fromHA, nextRun, demoAutos, autoApiLog, get climate(){ return CONFIG.climate; }, get glowSwaps(){ return glowSwaps; } };
+if (DEMO) window.__panel = { get S(){ return S; }, set S(v){ S = v; }, render, applyStateChange, panelEntityIds, resubscribeEntities, renderLog, get subscribedIds(){ return subscribedIds; }, nextPrayer, prayerTimes, lightColor, glowGradient, rubberBand, mergeStates, onEntities, toHA, fromHA, nextRun, demoAutos, autoApiLog, get climate(){ return CONFIG.climate; }, get glowSwaps(){ return glowSwaps; } };
 window.__panelReady = true;
 </script>
 </body>

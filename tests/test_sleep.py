@@ -45,3 +45,13 @@ def test_sleep_no_overlap(pw):
         bottom = pg.evaluate("innerHeight - document.getElementById('iSum').getBoundingClientRect().bottom")
         check(f"sleep {w}: status row sits at the bottom", 20 <= bottom <= 80, bottom)
         b.close()
+
+def test_sleep_fades_in(pw):
+    b, pg = open_panel(pw)
+    pg.evaluate("sleep()")
+    dur = pg.evaluate("parseFloat(getComputedStyle(document.getElementById('idle')).transitionDuration)")
+    pg.wait_for_timeout(350)
+    mid = pg.evaluate("+getComputedStyle(document.getElementById('idle')).opacity")
+    check("sleep: fades in slowly (>= 1.5 s)", dur >= 1.5, dur)
+    check("sleep: partway through after 0.35 s", 0 < mid < 0.9, mid)
+    b.close()
