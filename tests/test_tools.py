@@ -47,3 +47,14 @@ def test_refuses_non_mapping_duplicate(pw):
 def test_dry_run_writes_nothing(pw):
     r, out = _run(SAMPLE, "--dry-run")
     check("tools: dry run leaves the file unchanged", out == SAMPLE and "would" in r.stdout.lower(), r.stdout)
+
+def test_identical_duplicate_dropped(pw):
+    src = 'default_config:\n\nshell_command:\n  speedtest: "/config/bin/speedtest -f json > /config/www/speed.json"\n\nshell_command:\n  speedtest: "/config/bin/speedtest -f json > /config/www/speed.json"\n\nhttp:\n  use_x_forwarded_for: true\n'
+    r, out = _run(src)
+    check("tools: identical duplicate blocks merge to one", r.returncode == 0 and out.count("shell_command:") == 1 and out.count("speedtest:") == 1, (r.stdout, out))
+    check("tools: http block kept", "http:\n  use_x_forwarded_for: true" in out, out)
+
+def test_conflicting_duplicate_still_refused(pw):
+    src = "shell_command:\n  speedtest: a\n\nshell_command:\n  speedtest: b\n"
+    r, out = _run(src)
+    check("tools: different values under the same name are still refused", r.returncode != 0 and out == src, r.stdout)

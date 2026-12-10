@@ -50,8 +50,32 @@ def is_plain_block(blk):
     return head == "" and any(l.strip() and not l.lstrip().startswith("#") for l in blk[1:])
 
 
-def child_keys(blk):
-    return {m.group(1) for l in blk[1:] if (m := re.match(r"^  ([A-Za-z_][\w]*):", l))}
+def child_entries(blk):
+    """{child key: its lines} for the 2-space-indented keys of a block."""
+    out, cur = {}, None
+    for l in blk[1:]:
+        m = re.match(r"^  ([A-Za-z_][\w]*):", l)
+        if m:
+            cur = m.group(1); out[cur] = [l]
+        elif cur and (l.startswith("   ") or not l.strip()):
+            out[cur].append(l)
+        else:
+            cur = None
+    return {k: strip_trailing_blank(v) for k, v in out.items()}
+
+
+def drop_entries(blk, keys):
+    """Remove the given child keys (and their nested lines) from a block."""
+    out, skip = [blk[0]], False
+    for l in blk[1:]:
+        m = re.match(r"^  ([A-Za-z_][\w]*):", l)
+        if m:
+            skip = m.group(1) in keys
+        elif l.strip() and not l.startswith("   "):
+            skip = False
+        if not skip:
+            out.append(l)
+    return out
 
 
 def strip_trailing_blank(ls):
@@ -73,9 +97,12 @@ def merge_duplicates(text):
         first_key, first = result[seen[key]]
         if not (is_plain_block(first) and is_plain_block(blk)):
             raise Refused(f"'{key}' appears twice but isn't a plain block both times; fix it by hand")
-        clash = child_keys(first) & child_keys(blk)
-        if clash:
-            raise Refused(f"'{key}' appears twice and both define {', '.join(sorted(clash))}; fix it by hand")
+        fe, se = child_entries(first), child_entries(blk)
+        clash = set(fe) & set(se)
+        differ = sorted(k for k in clash if fe[k] != se[k])
+        if differ:
+            raise Refused(f"'{key}' appears twice and both define {', '.join(differ)} differently; fix it by hand")
+        blk = drop_entries(blk, clash)          # exact copies: keep the first one
         body, tail = strip_trailing_blank(first), first[len(strip_trailing_blank(first)):]
         result[seen[key]] = (first_key, body + strip_trailing_blank(blk[1:]) + tail)
         merged.append(key)
