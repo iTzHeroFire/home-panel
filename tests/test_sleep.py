@@ -55,3 +55,11 @@ def test_sleep_fades_in(pw):
     check("sleep: fades in slowly (>= 1.5 s)", dur >= 1.5, dur)
     check("sleep: partway through after 0.35 s", 0 < mid < 0.9, mid)
     b.close()
+
+def test_sleep_layers_stay_steady(pw):
+    b, pg = open_panel(pw)
+    r = pg.evaluate("""() => { const cs = id => getComputedStyle(document.getElementById(id));
+        const c = cs('iClock'); return [c.transitionProperty + ' ' + c.transitionDuration, cs('iDrift').willChange, cs('idle').willChange, c.transitionDuration]; }""")
+    check("sleep: clock doesn't slide (nothing to settle at the end of the fade)", "transform" not in r[0] and all(float(x.strip()[:-1]) == 0 for x in r[3].split(",")), r)
+    check("sleep: drift and fade layers stay composited", "transform" in r[1] and "opacity" in r[2], r)
+    b.close()

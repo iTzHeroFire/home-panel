@@ -139,3 +139,17 @@ def test_room_temp_sanity(pw):
     pg.wait_for_timeout(300)
     check("AC: normal room temperature still shown", "Room 26°" in pg.inner_text("#tSub"), pg.inner_text("#tSub"))
     b.close()
+
+NAMED = "[...document.querySelectorAll('.app *')].filter(e => getComputedStyle(e).viewTransitionName !== 'none').map(e => e.id || e.className)"
+
+def test_expand_animates_one_column(pw):
+    b, pg = open_panel(pw)
+    pg.evaluate(f"""() => {{ window.__vtNames = []; const orig = document.startViewTransition.bind(document);
+        document.startViewTransition = fn => {{ window.__vtNames.push({NAMED}); return orig(fn); }}; }}""")
+    for f, must in (("music", "music"), ("ac", "ac")):
+        pg.evaluate(f"setFocus('{f}')"); pg.wait_for_timeout(700)
+        names = pg.evaluate("window.__vtNames[window.__vtNames.length - 1]")
+        check(f"expand {f}: only its column is animated (<=3 cards)", 0 < len(names) <= 3 and must in names, names)
+        pg.evaluate("setFocus('')"); pg.wait_for_timeout(700)
+    check("expand: nothing left named afterwards", pg.evaluate(f"{NAMED}.length") == 0, pg.evaluate(NAMED))
+    b.close()

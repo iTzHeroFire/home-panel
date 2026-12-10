@@ -338,8 +338,9 @@ html.vt .music,html.vt .wx,html.vt .ac,html.vt .net{transition:background .3s}
 /* ---------- Idle ---------- */
 .idle{position:fixed;inset:0;z-index:50;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .6s ease;will-change:opacity}
 .idle.show{transition:opacity 1.8s cubic-bezier(.4,0,.2,1)}
-.idle .ic,.idle .id,.idle .ipray,.idle .iprays{transition:transform 1.8s cubic-bezier(.2,.8,.2,1)}
-.idle:not(.show) .ic,.idle:not(.show) .id,.idle:not(.show) .ipray,.idle:not(.show) .iprays{transform:translateY(10px)}
+/* keep the screensaver's layers composited the whole time: iPad Safari flashes when it re-layers at the end of a fade */
+.idle{transform:translateZ(0)}
+.idle .drift{will-change:transform}
 .idle.show{opacity:1;pointer-events:auto}
 .idle .ig{font-size:26px;font-weight:500;color:rgba(255,255,255,.5);margin-bottom:10px}
 .idle .ic{font-size:150px;font-weight:100;letter-spacing:-6px;color:rgba(255,255,255,.82);font-variant-numeric:tabular-nums;line-height:1}
@@ -378,8 +379,7 @@ button:active{transform:scale(.94);transition-duration:.08s}
 @keyframes pop{40%{transform:scale(1.05)}}
 .light.on .art2{animation:glowin .8s var(--ease)}
 @keyframes glowin{from{filter:brightness(1.8)}}
-.music{view-transition-name:music}.wx{view-transition-name:wx}.ac{view-transition-name:ac}.net{view-transition-name:net}
-.offall{view-transition-name:offall}.roomcard{view-transition-name:roomcard}.scenes{view-transition-name:scenes}.lights{view-transition-name:lights}
+/* view-transition names are set only on the column that's changing (see setFocus): capturing every glass card was heavy on the iPad */
 ::view-transition-group(*){animation-duration:.45s;animation-timing-function:var(--ease)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
@@ -2459,8 +2459,12 @@ function openSettings(){
 let focus = "";
 if (document.startViewTransition) document.documentElement.classList.add("vt");
 const vt = fn => (document.startViewTransition && !matchMedia("(prefers-reduced-motion:reduce)").matches) ? document.startViewTransition(fn) : fn();
+const FOCUS_COLS = { music: ["music", "lyp", "wx"], wx: ["music", "lyp", "wx"], ly: ["music", "lyp", "wx"], ac: ["ac", "autos"] };
 function setFocus(f){
-  vt(() => {
+  const ids = [...new Set([...(FOCUS_COLS[f] || []), ...(FOCUS_COLS[focus] || [])])];
+  ids.forEach(id => { const el = $(id); if (el && el.offsetParent) el.style.viewTransitionName = "vt-" + id; });
+  const clear = () => ids.forEach(id => { const el = $(id); if (el) el.style.viewTransitionName = ""; });
+  const t = vt(() => {
     focus = f;
     $("app").dataset.focus = f;
     $("music").classList.toggle("big", f === "music"); $("music").classList.toggle("slim", f === "wx");
@@ -2471,6 +2475,7 @@ function setFocus(f){
     if (f === "ly") { $("music").classList.add("slim"); $("wx").classList.add("slim"); }
     renderWeather(); LY.cur = -1; scheduleLyrics();
   });
+  if (t && t.finished) t.finished.then(clear, clear); else clear();
 }
 document.addEventListener("click", e => {
   if (!window.matchMedia("(max-width:600px)").matches || !focus) return;
@@ -2602,7 +2607,7 @@ function demoCall(domain, service, d){
 /* =====================================================================
    Auto-update: reload when a newer version is installed
    ===================================================================== */
-const VERSION = "2026.12.10.8";
+const VERSION = "2026.12.10.9";
 /* Home Assistant tells browsers to cache /local files for 31 days, so a plain reload can keep showing an
    old version. Check for a new version when the panel opens, when you come back to it, and every 5 min;
    if there is one, force-refresh the cached page and open it fresh. */
